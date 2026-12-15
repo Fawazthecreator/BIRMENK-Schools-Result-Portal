@@ -143,3 +143,13 @@ button { cursor: pointer; }
 .role-chip { border-radius: 20px; padding: 5px 9px; color: #176f45; background: #eaf5ee; font-size: 10px; font-weight: 700; text-transform: capitalize; }
 .empty-state { color: #718092; font-size: 13px; line-height: 1.6; }
 @media (max-width: 620px) { .admin-panel { padding: 18px; } .admin-form { grid-template-columns: 1fr; } .panel-heading { align-items: flex-start; } }
+
+
+/* User management category navigation */
+.user-category-tabs { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:9px; margin-top:18px; }
+.user-category-tab { display:flex; justify-content:space-between; align-items:center; gap:8px; min-height:46px; padding:10px 12px; border:1px solid #e1e9e3; border-radius:10px; color:#526476; background:#f8fbf9; font-size:11px; font-weight:700; text-align:left; }
+.user-category-tab span { display:grid; place-items:center; min-width:23px; height:23px; padding:0 6px; border-radius:20px; color:#176f45; background:#e7f3eb; font-size:10px; }
+.user-category-tab.selected { border-color:#238452; color:#176f45; background:#edf7f0; box-shadow:0 0 0 2px rgba(35,132,82,.08); }
+.admin-role-note { grid-column:1/-1; margin:0; padding:12px; border-radius:9px; color:#526b5b; background:#eff7f1; font-size:12px; line-height:1.5; }
+.user-row .refresh-button { flex-shrink:0; }
+@media (max-width:420px) { .user-category-tabs { grid-template-columns:1fr; } .user-row { align-items:flex-start; flex-wrap:wrap; } .user-row > div { width:100%; } }
