@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { GraduationCap, Eye, EyeOff, ArrowRight, ShieldCheck, LogOut, Users, BookOpen, ClipboardList, KeyRound, ArrowLeft, UserPlus, RefreshCw } from 'lucide-react';
+import { GraduationCap, Eye, EyeOff, ArrowRight, ShieldCheck, LogOut, Users, BookOpen, ClipboardList, KeyRound, ArrowLeft, UserPlus, RefreshCw, UserX } from 'lucide-react';
 import { supabase } from './lib/supabase';
 
 const roles = ['Student', 'Teacher', 'Admin'];
@@ -29,11 +29,17 @@ export default function App() {
   async function loadProfile(user) {
     if (!supabase || !user) { setProfile(null); return; }
     const { data, error } = await supabase.from('profiles')
-      .select('id, full_name, email, role, admission_number, staff_number')
+      .select('id, full_name, email, role, admission_number, staff_number, is_active')
       .eq('id', user.id).single();
     if (error) {
       setProfile(null);
       setNotice('Your account was authenticated, but its school profile could not be loaded. Contact the administrator.');
+      return;
+    }
+    if (data.is_active === false) {
+      await supabase.auth.signOut();
+      setProfile(null);
+      setNotice('This account has been deactivated. Contact the school administrator.');
       return;
     }
     setProfile(data);
@@ -62,9 +68,9 @@ export default function App() {
     const { data, error } = await supabase.auth.signInWithPassword({ email: email.trim(), password });
     if (error) { setNotice(error.message === 'Invalid login credentials' ? 'Email or password is incorrect.' : error.message); setLoading(false); return; }
     const { data: userProfile, error: profileError } = await supabase.from('profiles')
-      .select('id, full_name, email, role, admission_number, staff_number').eq('id', data.user.id).single();
-    if (profileError || !userProfile) {
-      await supabase.auth.signOut(); setNotice('Your login is valid, but no school profile was found. Contact the administrator.');
+      .select('id, full_name, email, role, admission_number, staff_number, is_active').eq('id', data.user.id).single();
+    if (profileError || !userProfile || userProfile.is_active === false) {
+      await supabase.auth.signOut(); setNotice(userProfile?.is_active === false ? 'This account has been deactivated. Contact the school administrator.' : 'Your login is valid, but no school profile was found. Contact the administrator.');
       setLoading(false); return;
     }
     if (userProfile.role !== role.toLowerCase()) {
@@ -93,6 +99,40 @@ export default function App() {
   useEffect(() => {
     if (profile?.role === 'admin' && section === 'users') loadUsers();
   }, [profile?.id, section]);
+
+  async function deactivateSchoolUser(user) {
+    const confirmed = window.confirm(`Deactivate ${user.full_name || user.email || 'this account'}? They will no longer be able to use the school portal. Their academic records will be kept.`);
+    if (!confirmed) return;
+
+    setUserNotice('');
+    setUserBusy(true);
+    try {
+      const { data: sessionData, error: sessionError } = await supabase.auth.getSession();
+      const accessToken = sessionData?.session?.access_token;
+      if (sessionError || !accessToken) {
+        setUserNotice('Your admin session has expired. Sign out and sign in again.');
+        return;
+      }
+
+      const { data, error } = await supabase.functions.invoke('admin-deactivate-user', {
+        headers: { Authorization: `Bearer ${accessToken}` },
+        body: { user_id: user.id },
+      });
+
+      if (error || data?.error) {
+        const detail = error?.context?.message || error?.message || data?.error;
+        setUserNotice(`Could not deactivate account: ${detail || 'Unknown error'}`);
+        return;
+      }
+
+      setUserNotice(`Account deactivated: ${data.full_name || user.email}.`);
+      await loadUsers();
+    } catch (error) {
+      setUserNotice(`Could not reach the account service: ${error?.message || 'Network error'}`);
+    } finally {
+      setUserBusy(false);
+    }
+  }
 
   async function createSchoolUser(event) {
     event.preventDefault();
@@ -189,7 +229,7 @@ export default function App() {
               </form>
               {userNotice && <p className="notice" role="status">{userNotice}</p>}
               <div className="user-list-heading"><h2>School accounts</h2><span>{users.length} shown</span></div>
-              {usersLoading ? <p className="empty-state">Loading accounts…</p> : users.length ? <div className="user-list">{users.map(user => <article className="user-row" key={user.id}><div><strong>{user.full_name || 'Name not set'}</strong><span>{user.email || 'No email'}{user.admission_number ? ` · ${user.admission_number}` : ''}{user.staff_number ? ` · ${user.staff_number}` : ''}</span></div><span className="role-chip">{user.role}</span></article>)}</div> : <p className="empty-state">No school accounts found yet.</p>}
+              {usersLoading ? <p className="empty-state">Loading accounts…</p> : users.length ? <div className="user-list">{users.map(user => <article className="user-row" key={user.id}><div><strong>{user.full_name || 'Name not set'}</strong><span>{user.email || 'No email'}{user.admission_number ? ` · ${user.admission_number}` : ''}{user.staff_number ? ` · ${user.staff_number}` : ''}</span></div><span className="role-chip">{user.role}</span><span className="role-chip">{user.is_active === false ? 'Inactive' : 'Active'}</span>{user.role !== 'admin' && user.is_active !== false && <button className="refresh-button" type="button" disabled={userBusy} onClick={() => deactivateSchoolUser(user)}><UserX size={15} /> Remove</button>}</article>)}</div> : <p className="empty-state">No school accounts found yet.</p>}
             </div> : <div className="admin-panel"><p className="empty-state">This section is not connected yet. The next development step will add its database actions.</p></div>}
           </>}
         </section>
