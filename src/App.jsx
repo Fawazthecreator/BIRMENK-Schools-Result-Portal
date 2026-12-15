@@ -33,13 +33,14 @@ export default function App() {
   const [schoolClasses, setSchoolClasses] = useState([]);
   const [schoolSubjects, setSchoolSubjects] = useState([]);
   const [schoolTeachers, setSchoolTeachers] = useState([]);
+  const [classTeacherAssignments, setClassTeacherAssignments] = useState([]);
   const [academicBusy, setAcademicBusy] = useState(false);
   const [academicNotice, setAcademicNotice] = useState('');
   const [newClassName, setNewClassName] = useState('');
   const [newClassSection, setNewClassSection] = useState('primary');
   const [newSubjectName, setNewSubjectName] = useState('');
   const [newSubjectSection, setNewSubjectSection] = useState('primary');
-  const schoolSections = [{ value: 'primary', label: 'Primary' }, { value: 'junior', label: 'Junior Secondary' }, { value: 'senior', label: 'Senior Secondary' }];
+  const schoolSections = [{ value: 'creche', label: 'Crèche' }, { value: 'nursery', label: 'Nursery' }, { value: 'primary', label: 'Primary' }, { value: 'junior', label: 'Junior Secondary' }, { value: 'senior', label: 'Senior Secondary' }];
   const seniorDepartments = [{ value: 'science', label: 'Science' }, { value: 'arts', label: 'Arts' }, { value: 'commercial', label: 'Commercial' }];
   const [assignmentForm, setAssignmentForm] = useState({ teacher_id: '', class_id: '', subject_id: '' });
   const [teacherRoster, setTeacherRoster] = useState([]);
@@ -474,16 +475,17 @@ export default function App() {
   async function loadAcademicData() {
     if (!supabase) return;
     setAcademicBusy(true); setAcademicNotice('');
-    const [c, sub, teachers] = await Promise.all([
+    const [c, sub, teachers, assignments] = await Promise.all([
       supabase.from('classes').select('id,name,level_order,school_section').order('school_section').order('level_order').order('name'),
       supabase.from('subjects').select('id,name,code,school_section').order('school_section').order('name'),
-      supabase.from('profiles').select('id,full_name,email').eq('role','teacher').eq('is_active',true).order('full_name')
+      supabase.from('profiles').select('id,full_name,email').eq('role','teacher').eq('is_active',true).order('full_name'),
+      supabase.from('teacher_assignments').select('id,teacher_id,class_id').is('subject_id', null)
     ]);
-    const failed=[c,sub,teachers].find(x=>x.error);
+    const failed=[c,sub,teachers,assignments].find(x=>x.error);
     if(failed) setAcademicNotice(failed.error.message);
     else {
       setSchoolClasses(c.data||[]); setSchoolSubjects(sub.data||[]);
-      setSchoolTeachers(teachers.data||[]);
+      setSchoolTeachers(teachers.data||[]); setClassTeacherAssignments(assignments.data||[]);
       const firstClass = c.data?.[0]?.id || '';
       setAssignmentForm(v=>({...v,teacher_id:v.teacher_id||teachers.data?.[0]?.id||'',class_id:v.class_id||firstClass,subject_id:v.subject_id||sub.data?.[0]?.id||''}));
     }
@@ -768,6 +770,42 @@ export default function App() {
     finally { setReportSavingId(''); }
   }
 
+  async function publishAdminClassResults() {
+    if (!resultClassId || !resultTermId || !adminReportRows.length) return;
+    const confirmed = window.confirm(`Publish results for all ${adminReportRows.length} students in this class? Students will be able to view their published results.`);
+    if (!confirmed) return;
+    setAdminResultsBusy(true); setAdminResultsNotice('Checking and publishing the whole class…');
+    try {
+      const { data, error } = await supabase.rpc('admin_publish_class_term_reports', {
+        target_class_id: resultClassId, target_term_id: resultTermId
+      });
+      if (error) throw error;
+      setAdminResultsNotice(`Successfully published results for all ${data} students in this class.`);
+      setAdminSelectedEnrollmentId('');
+      await loadAdminResults();
+    } catch (error) {
+      setAdminResultsNotice(error?.message || 'Class publishing failed. No results were published; check incomplete reports and try again.');
+    } finally { setAdminResultsBusy(false); }
+  }
+
+  async function reopenAdminClassResults() {
+    if (!resultClassId || !resultTermId) return;
+    const confirmed = window.confirm('Reopen results for this entire class? Results will be hidden from students until you publish the class again.');
+    if (!confirmed) return;
+    setAdminResultsBusy(true); setAdminResultsNotice('Reopening class results…');
+    try {
+      const { data, error } = await supabase.rpc('admin_unpublish_class_term_reports', {
+        target_class_id: resultClassId, target_term_id: resultTermId
+      });
+      if (error) throw error;
+      setAdminResultsNotice('Class results have been reopened. Students can no longer view these results until you publish the class again.');
+      setAdminSelectedEnrollmentId('');
+      await loadAdminResults();
+    } catch (error) {
+      setAdminResultsNotice(error?.message || 'Could not reopen class results.');
+    } finally { setAdminResultsBusy(false); }
+  }
+
   async function publishAdminStudentReport(row) {
     const incomplete = row.subjects.filter(subject => subject.ca === '' || subject.ca === null || subject.exam === '' || subject.exam === null);
     if (incomplete.length) {
@@ -809,6 +847,26 @@ export default function App() {
       setAcademicBusy(false);
     }
   }
+  async function removeSchoolClass(schoolClass) {
+    setAcademicNotice('');
+    setAcademicBusy(true);
+    try {
+      const { count, error: countError } = await supabase
+        .from('student_enrollments').select('id', { count: 'exact', head: true }).eq('class_id', schoolClass.id);
+      if (countError) throw countError;
+      if (count > 0) {
+        setAcademicNotice(`Cannot remove ${schoolClass.name}: ${count} student enrolment record(s) use this class. Keep it for school history.`);
+        return;
+      }
+      const { error } = await supabase.from('classes').delete().eq('id', schoolClass.id);
+      if (error) throw error;
+      setAcademicNotice(`${schoolClass.name} removed.`);
+      await loadAcademicData();
+    } catch (error) {
+      setAcademicNotice(error?.message || 'Could not remove this class.');
+    } finally { setAcademicBusy(false); }
+  }
+
   async function addSchoolSubject(e) {
     e?.preventDefault?.();
     const name = newSubjectName.trim();
@@ -883,6 +941,21 @@ export default function App() {
     }
   }
 
+
+  async function unassignClassTeacher(assignment) {
+    const teacher = schoolTeachers.find(x => x.id === assignment.teacher_id);
+    const schoolClass = schoolClasses.find(x => x.id === assignment.class_id);
+    if (!window.confirm(`Unassign ${teacher?.full_name || 'this teacher'} from ${schoolClass?.name || 'this class'}? Existing results and reports will be kept.`)) return;
+    setAcademicBusy(true); setAcademicNotice('');
+    try {
+      const { error } = await supabase.from('teacher_assignments').delete().eq('id', assignment.id);
+      if (error) throw error;
+      setAcademicNotice('Class teacher unassigned. Existing school records were kept.');
+      await loadAcademicData();
+    } catch (error) {
+      setAcademicNotice(error?.message || 'Could not unassign this teacher.');
+    } finally { setAcademicBusy(false); }
+  }
 
   async function deactivateSchoolUser(user) {
     const confirmed = window.confirm(`Deactivate ${user.full_name || user.email || 'this account'}? They will no longer be able to use the school portal. Their academic records will be kept.`);
@@ -1136,7 +1209,7 @@ export default function App() {
                 {!adminResultsBusy && adminReportRows.length > 0 && <>
                   <div className="class-score-sheet">
                     <div className="score-sheet-heading"><div><h3>Class score sheet</h3><p>Each row represents one student. Scroll sideways to view all subjects and their CA, exam and total scores. Select a student to edit or publish their report card.</p></div><span>{adminReportRows.length} students</span></div>
-                    <div className="academic-group"><p className="panel-subtext">{adminReportRows.filter(row=>row.subjects.length>0&&row.subjects.every(x=>x.ca!==''&&x.ca!==null&&x.exam!==''&&x.exam!==null)).length} of {adminReportRows.length} student reports have all required scores entered.</p></div>
+                    <div className="academic-group"><p className="panel-subtext">{adminReportRows.filter(row=>row.subjects.length>0&&row.subjects.every(x=>x.ca!==''&&x.ca!==null&&x.exam!==''&&x.exam!==null)).length} of {adminReportRows.length} student reports have all required scores entered. Results are published for the whole class together.</p><div className="panel-heading"><button className="submit-button" type="button" onClick={publishAdminClassResults} disabled={adminResultsBusy||!adminReportRows.length}>{adminResultsBusy?'Please wait…':'Publish Class Results'}</button><button className="refresh-button" type="button" onClick={reopenAdminClassResults} disabled={adminResultsBusy||!adminReportRows.some(row=>row.reportStatus==='published')}>Reopen Results for Corrections</button></div></div>
                     <div className="results-roster-table score-sheet-scroll"><table className="score-matrix"><thead><tr><th className="student-name-column">Student</th><th>Admission no.</th>{[...new Map(adminReportRows.flatMap(row=>row.subjects).map(subject=>[subject.subjectId,{id:subject.subjectId,name:subject.subjectName}])).values()].map(subject=><th key={subject.id}>{subject.name}<small>CA / Exam / Total</small></th>)}</tr></thead><tbody>{adminReportRows.map(row=><tr key={row.enrollmentId} className={adminSelectedEnrollmentId===row.enrollmentId?'selected-result-row':''} onClick={()=>{setAdminSelectedEnrollmentId(row.enrollmentId);setAdminScoreSubjectId(row.subjects[0]?.subjectId||'');setAdminScoreForm({ca:row.subjects[0]?.ca??'',exam:row.subjects[0]?.exam??''});}}><td className="student-name-column"><button type="button" className="student-row-link" onClick={event=>{event.stopPropagation();setAdminSelectedEnrollmentId(row.enrollmentId);setAdminScoreSubjectId(row.subjects[0]?.subjectId||'');setAdminScoreForm({ca:row.subjects[0]?.ca??'',exam:row.subjects[0]?.exam??''});}}>{row.studentName}</button><small>{row.reportStatus==='published'?'Published':row.subjects.length&&row.subjects.every(x=>x.ca!==''&&x.exam!=='')?'Complete':'In progress'}</small></td><td>{row.admissionNumber||'—'}</td>{[...new Map(adminReportRows.flatMap(item=>item.subjects).map(subject=>[subject.subjectId,{id:subject.subjectId}])).values()].map(subject=>{const score=row.subjects.find(item=>item.subjectId===subject.id);if(!score)return <td key={subject.id} className="not-offered-cell">—</td>;const total=score.ca!==''&&score.ca!==null&&score.exam!==''&&score.exam!==null?Number(score.ca)+Number(score.exam):null;return <td key={subject.id}><span className="score-cell-values">{score.ca===''?'–':score.ca} / {score.exam===''?'–':score.exam} / <strong>{total===null?'–':total}</strong></span></td>;})}</tr>)}</tbody></table></div>
                   </div>
                 </>}
@@ -1152,7 +1225,7 @@ export default function App() {
                     <button className="submit-button" type="button" disabled={reportSavingId===row.enrollmentId} onClick={()=>{const subjects=row.subjects.map(x=>x.subjectId===adminScoreSubjectId?{...x,ca:adminScoreForm.ca,exam:adminScoreForm.exam}:x);saveAdminStudentReport({...row,subjects});}}>Save this subject's scores</button>
                   </>}
                   <label className="stacked-admin-form">Principal's Remark<textarea rows="3" value={row.principalRemark} onChange={e=>setAdminReportRows(rows=>rows.map(item=>item.enrollmentId===row.enrollmentId?{...item,principalRemark:e.target.value}:item))} placeholder="Enter the principal's remark for this student"/></label>
-                  <div className="panel-heading"><button className="submit-button" type="button" disabled={reportSavingId===row.enrollmentId} onClick={()=>saveAdminStudentReport(row)}>Save all scores & remark</button><button className="refresh-button" type="button" disabled={!row.subjects.length||reportSavingId===row.enrollmentId||row.reportStatus==='published'} onClick={()=>publishAdminStudentReport(row)}>{reportSavingId===row.enrollmentId?'Publishing…':row.reportStatus==='published'?'Published':'Publish report'}</button></div>
+                  <div className="panel-heading"><button className="submit-button" type="button" disabled={reportSavingId===row.enrollmentId} onClick={()=>saveAdminStudentReport(row)}>Save all scores & remark</button><span className="admin-role-note">{row.reportStatus==='published'?'Published — reopen the whole class to make corrections.':'Not yet published'}</span></div>
                 </article>})()}
                 {!adminResultsBusy && resultSessionId && resultTermId && resultClassId && !adminReportRows.length && <p className="empty-state">No students are enrolled in this class for the selected academic session.</p>}
                 {adminResultsNotice && <p className="notice" role="status">{adminResultsNotice}</p>}
@@ -1182,7 +1255,7 @@ export default function App() {
                   <label>Class name<input value={newClassName} onChange={e=>setNewClassName(e.target.value)} placeholder="e.g. Primary 1, JSS 1, SS 1" required /></label>
                   <button className="submit-button" type="submit" disabled={academicBusy}>Add class</button>
                 </form>
-                {schoolSections.map(sectionItem=><div className="academic-group" key={sectionItem.value}><h3>{sectionItem.label}</h3><div className="simple-chip-list">{schoolClasses.filter(x=>x.school_section===sectionItem.value).map(x=><span className="simple-chip" key={x.id}>{x.name}</span>)}{!schoolClasses.some(x=>x.school_section===sectionItem.value)&&<p className="empty-state">No classes added in this section yet.</p>}</div></div>)}
+                {schoolSections.map(sectionItem=><div className="academic-group" key={sectionItem.value}><h3>{sectionItem.label}</h3><div className="simple-chip-list">{schoolClasses.filter(x=>x.school_section===sectionItem.value).map(x=><span className="simple-chip" key={x.id}>{x.name}<button type="button" className="icon-danger-button" title={`Remove ${x.name}`} aria-label={`Remove ${x.name}`} disabled={academicBusy} onClick={()=>removeSchoolClass(x)}><Trash2 size={14}/></button></span>)}{!schoolClasses.some(x=>x.school_section===sectionItem.value)&&<p className="empty-state">No classes added in this section yet.</p>}</div></div>)}
               </div>
               <div className="admin-panel"><h2 className="academic-title">School subjects</h2><p className="panel-subtext">Add the complete subject list for each school section. Every Primary and Junior Secondary student takes all subjects in their section. Senior Secondary students have individually selected subject combinations. Students in the same department may offer different subjects.</p>
                 <form className="stacked-admin-form" onSubmit={addSchoolSubject}>
@@ -1197,7 +1270,7 @@ export default function App() {
                   <label>Assigned class<select value={assignmentForm.class_id} onChange={e=>setAssignmentForm({...assignmentForm,class_id:e.target.value})} required><option value="">Select class</option>{schoolClasses.map(x=><option key={x.id} value={x.id}>{x.name}</option>)}</select></label>
                   <p className="admin-role-note">The assigned teacher can prepare report cards and enter all subjects for this class. Subject teachers do not need portal accounts.</p>
                   <button className="submit-button" type="submit" disabled={academicBusy||!schoolTeachers.length||!schoolClasses.length}>Assign class teacher</button></form>
-                {!schoolTeachers.length&&<p className="empty-state">Create an active teacher account in User Management before assigning a class teacher.</p>}
+                {classTeacherAssignments.length>0&&<div className="academic-group"><h3>Current class teachers</h3><div className="user-list">{classTeacherAssignments.map(assignment=>{const teacher=schoolTeachers.find(x=>x.id===assignment.teacher_id);const schoolClass=schoolClasses.find(x=>x.id===assignment.class_id);return <article className="user-row" key={assignment.id}><div><strong>{teacher?.full_name||'Teacher account'}</strong><span>{schoolClass?.name||'Class'}</span></div><button type="button" className="refresh-button" disabled={academicBusy} onClick={()=>unassignClassTeacher(assignment)}>Unassign</button></article>;})}</div></div>}{!schoolTeachers.length&&<p className="empty-state">Create an active teacher account in User Management before assigning a class teacher.</p>}
               </div>{academicNotice&&<p className="notice" role="status">{academicNotice}</p>}
             </div> : section === 'users' ? <div className="admin-panel">
               <div className="panel-heading"><div><h2>Create account</h2><p>Add a student or teacher to BIRMENK Schools.</p></div><button className="refresh-button" onClick={loadUsers} disabled={usersLoading}><RefreshCw size={16} /> Refresh</button></div>
