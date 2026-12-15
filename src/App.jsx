@@ -92,6 +92,17 @@ export default function App() {
   const [generatedCodes, setGeneratedCodes] = useState([]);
   const [codesBusy, setCodesBusy] = useState(false);
   const [codesNotice, setCodesNotice] = useState('');
+  const [studentEnrollment, setStudentEnrollment] = useState(null);
+  const [studentTermOptions, setStudentTermOptions] = useState([]);
+  const [studentTermId, setStudentTermId] = useState('');
+  const [studentCaResults, setStudentCaResults] = useState([]);
+  const [studentUnlockedResults, setStudentUnlockedResults] = useState([]);
+  const [studentAccessCode, setStudentAccessCode] = useState('');
+  const [studentReportCard, setStudentReportCard] = useState(null);
+  const [studentAnnouncements, setStudentAnnouncements] = useState([]);
+  const [studentPortalBusy, setStudentPortalBusy] = useState(false);
+  const [studentPortalNotice, setStudentPortalNotice] = useState('');
+  const [studentResultsUnlocked, setStudentResultsUnlocked] = useState(false);
 
 
   async function loadProfile(user) {
@@ -167,6 +178,81 @@ export default function App() {
   useEffect(() => {
     if (profile?.role === 'admin' && section === 'users') loadUsers();
   }, [profile?.id, section]);
+
+
+  async function loadStudentPortal() {
+    if (!supabase || profile?.role !== 'student') return;
+    setStudentPortalBusy(true); setStudentPortalNotice('');
+    try {
+      const [{ data: enrollments, error: enrollmentError }, { data: sessions, error: sessionError }, { data: terms, error: termError }, { data: announcements, error: announcementError }] = await Promise.all([
+        supabase.from('student_enrollments').select('id,session_id,class_id,created_at').eq('student_id', profile.id).order('created_at', { ascending: false }),
+        supabase.from('academic_sessions').select('id,name,is_current').order('created_at', { ascending: false }),
+        supabase.from('terms').select('id,name,session_id,is_current,starts_on').order('starts_on', { ascending: false }),
+        supabase.from('announcements').select('id,title,body,published_at').eq('is_published', true).contains('audience', ['student']).order('published_at', { ascending: false }).limit(5)
+      ]);
+      if (enrollmentError) throw enrollmentError;
+      if (sessionError) throw sessionError;
+      if (termError) throw termError;
+      if (announcementError) throw announcementError;
+      const activeSession = (sessions || []).find(x => x.is_current);
+      const chosenEnrollment = (enrollments || []).find(x => x.session_id === activeSession?.id) || (enrollments || [])[0] || null;
+      setStudentEnrollment(chosenEnrollment);
+      setStudentAnnouncements(announcements || []);
+      const sessionTerms = (terms || []).filter(x => x.session_id === chosenEnrollment?.session_id);
+      setStudentTermOptions(sessionTerms);
+      setStudentTermId(current => current && sessionTerms.some(x => x.id === current) ? current : (sessionTerms.find(x => x.is_current)?.id || sessionTerms[0]?.id || ''));
+    } catch (error) {
+      setStudentPortalNotice(error?.message || 'Could not load your student portal.');
+    } finally { setStudentPortalBusy(false); }
+  }
+
+  async function loadStudentTermResults(termId) {
+    if (!termId) return;
+    setStudentPortalBusy(true); setStudentPortalNotice('');
+    setStudentResultsUnlocked(false); setStudentUnlockedResults([]); setStudentAccessCode('');
+    setStudentReportCard(null);
+    try {
+      const [{ data: caRows, error: caError }, { data: reportRows, error: reportError }] = await Promise.all([
+        supabase.rpc('get_student_ca_results', { target_term_id: termId }),
+        supabase.rpc('student_get_published_report_card', { target_term_id: termId })
+      ]);
+      if (caError) throw caError;
+      if (reportError) throw reportError;
+      setStudentCaResults(caRows || []);
+      setStudentReportCard(reportRows?.[0] || null);
+    } catch (error) {
+      setStudentCaResults([]);
+      setStudentPortalNotice(error?.message || 'Could not load published results for this term.');
+    } finally { setStudentPortalBusy(false); }
+  }
+
+  async function unlockStudentResults() {
+    if (!studentTermId || !studentAccessCode.trim()) {
+      setStudentPortalNotice('Enter your term result access code.');
+      return;
+    }
+    setStudentPortalBusy(true); setStudentPortalNotice('');
+    try {
+      const { data, error } = await supabase.rpc('get_student_unlocked_results', {
+        target_term_id: studentTermId, submitted_code: studentAccessCode.trim()
+      });
+      if (error) throw error;
+      setStudentUnlockedResults(data || []);
+      setStudentResultsUnlocked(true);
+      setStudentPortalNotice('Your examination scores and totals are now unlocked for this term.');
+    } catch (error) {
+      setStudentResultsUnlocked(false); setStudentUnlockedResults([]);
+      setStudentPortalNotice(error?.message || 'Could not unlock your results.');
+    } finally { setStudentPortalBusy(false); }
+  }
+
+  useEffect(() => {
+    if (profile?.role === 'student') loadStudentPortal();
+  }, [profile?.id]);
+
+  useEffect(() => {
+    if (profile?.role === 'student' && section === 'results' && studentTermId) loadStudentTermResults(studentTermId);
+  }, [profile?.id, section, studentTermId]);
 
   async function loadTeacherWorkspace(preferredId = '') {
     if (!supabase) return;
@@ -900,6 +986,7 @@ export default function App() {
 
   if (profile) {
     const isAdmin = profile.role === 'admin';
+    const isStudent = profile.role === 'student';
     const selectedTeacherTerm = teacherTermOptions.find(term => term.id === teacherTermId);
     const teacherCanEditTerm = selectedTeacherTerm?.is_current === true;
     const displayName = profile.full_name?.trim() || profile.email?.split('@')[0] || 'User';
@@ -915,8 +1002,22 @@ export default function App() {
           {section === 'home' ? <>
             <span className="portal-kicker">{isAdmin ? 'ADMINISTRATOR' : profile.role.toUpperCase()} PORTAL</span>
             <h1>Welcome, {displayName}.</h1>
-            <p className="portal-intro">{isAdmin ? 'Your school administration workspace is ready.' : 'Your class-teacher workspace is ready.'}</p>
-            <div className="portal-grid">
+            <p className="portal-intro">{isAdmin ? 'Your school administration workspace is ready.' : isStudent ? 'Your academic progress and school updates, all in one place.' : 'Your class-teacher workspace is ready.'}</p>
+            {isStudent ? <>
+              <div className="student-welcome-panel">
+                <div><span className="student-panel-label">STUDENT ACCOUNT</span><h2>{displayName}</h2><p>{profile.admission_number || 'Admission number not added'}</p></div>
+                <div className="student-panel-mark"><GraduationCap size={28}/></div>
+              </div>
+              <div className="student-quick-stats">
+                <article><span>Class</span><strong>{studentEnrollment?.class_name || '—'}</strong></article>
+                <article><span>Academic session</span><strong>{studentEnrollment?.session_name || '—'}</strong></article>
+                <article><span>Published subjects</span><strong>{studentCaResults.length}</strong></article>
+              </div>
+              <div className="portal-grid student-portal-grid">
+                {[{id:'results',icon:ClipboardList,title:'My Results',description:'View published CA scores and unlock examination results.'},{id:'subjects',icon:BookOpen,title:'My Subjects',description:'See the subjects included in your published results.'},{id:'profile',icon:Users,title:'My Profile',description:'View your student account information.'}].map(({id,icon:Icon,title,description})=><button className="portal-tile portal-tile-button" key={id} onClick={()=>setSection(id)}><span className="tile-icon"><Icon size={21}/></span><h2>{title}</h2><p>{description}</p><span className="tile-status">Open section <ArrowRight size={13}/></span></button>)}
+              </div>
+              <div className="admin-panel student-announcements"><h2>School announcements</h2>{studentAnnouncements.length ? studentAnnouncements.map(item=><article key={item.id}><strong>{item.title}</strong><p>{item.body}</p></article>) : <p className="empty-state">There are no new announcements.</p>}</div>
+            </> : <div className="portal-grid">
               {(isAdmin ? adminSections : [
                 { id: 'results', icon: ClipboardList, title: 'Prepare Report Cards', description: 'Select a student, enter subject scores and complete their term report card.' },
               ]).map(({ id, icon: Icon, title, description }) => (
@@ -926,8 +1027,24 @@ export default function App() {
                   <span className="tile-status">Open section <ArrowRight size={13} /></span>
                 </button>
               ))}
-            </div>
-            <p className="portal-note"><ShieldCheck size={16} /> Signed in securely through Supabase.</p>
+            </div>}
+            {!isStudent && <p className="portal-note"><ShieldCheck size={16} /> Signed in securely through Supabase.</p>}
+          </> : isStudent ? <>
+            <button className="back-button" onClick={() => setSection('home')}><ArrowLeft size={17}/> Back to dashboard</button>
+            <span className="portal-kicker">STUDENT PORTAL</span>
+            <h1>{section === 'results' ? 'My Results' : section === 'subjects' ? 'My Subjects' : 'My Profile'}</h1>
+            {section === 'results' ? <>
+              <div className="admin-panel">
+                <label className="teacher-student-picker">Academic term<select value={studentTermId} onChange={e=>setStudentTermId(e.target.value)}><option value="">Select term</option>{studentTermOptions.map(term=><option key={term.id} value={term.id}>{term.name}{term.is_current?' · Current':''}</option>)}</select></label>
+                {studentPortalBusy ? <p className="empty-state">Loading results…</p> : <>
+                  <h2>Published subject results</h2>
+                  {studentCaResults.length ? <div className="results-roster-table"><table><thead><tr><th>Subject</th><th>CA / 40</th><th>Exam / 60</th><th>Total / 100</th></tr></thead><tbody>{studentCaResults.map(row=>{const unlocked=studentUnlockedResults.find(x=>x.subject_id===row.subject_id);return <tr key={row.result_id}><td>{row.subject_name}</td><td>{row.ca_score ?? '—'}</td><td>{studentResultsUnlocked?(unlocked?.exam_score ?? '—'):'Locked'}</td><td>{studentResultsUnlocked?(unlocked?.total_score ?? '—'):'Locked'}</td></tr>})}</tbody></table></div> : <p className="empty-state">No published results are available for this term yet.</p>}
+                  {studentCaResults.length>0 && !studentResultsUnlocked && <div className="student-code-unlock"><h3>Unlock examination results</h3><p>Enter the result access code issued to you by the school to view examination scores and totals.</p><label>Term result access code<input value={studentAccessCode} onChange={e=>setStudentAccessCode(e.target.value.toUpperCase())} placeholder="Enter your access code" autoComplete="off"/></label><button className="submit-button" type="button" disabled={studentPortalBusy} onClick={unlockStudentResults}>Unlock results</button></div>}
+                  {studentReportCard && <div className="student-report-details"><h2>Term report details</h2><div className="student-attendance-grid"><article><span>Days school opened</span><strong>{studentReportCard.days_school_opened ?? '—'}</strong></article><article><span>Days attended</span><strong>{studentReportCard.days_attended ?? '—'}</strong></article></div><h3>Psychomotor assessment</h3><ul>{Object.entries(studentReportCard.psychomotor_scores || {}).map(([name,score])=><li key={name}>{name}: <strong>{score}</strong></li>)}</ul><h3>Affective behaviour</h3><ul>{Object.entries(studentReportCard.affective_scores || {}).map(([name,score])=><li key={name}>{name}: <strong>{score}</strong></li>)}</ul><p><strong>Class teacher:</strong> {studentReportCard.teacher_name || '—'}</p><p><strong>Class teacher's remark:</strong> {studentReportCard.teacher_remark || '—'}</p><p><strong>Principal's remark:</strong> {studentReportCard.principal_remark || '—'}</p></div>}
+                </>}
+                {studentPortalNotice && <p className="notice" role="status">{studentPortalNotice}</p>}
+              </div>
+            </> : section === 'subjects' ? <div className="admin-panel"><h2>Subjects on published results</h2>{studentCaResults.length ? <div className="simple-chip-list">{studentCaResults.map(row=><span className="simple-chip" key={row.subject_id}>{row.subject_name}</span>)}</div> : <p className="empty-state">Subjects will appear here when results are published.</p>}</div> : <div className="admin-panel"><h2>{displayName}</h2><p>Email: {profile.email || '—'}</p><p>Admission number: {profile.admission_number || '—'}</p><p>Class: {studentEnrollment?.class_name || '—'}</p><p>Academic session: {studentEnrollment?.session_name || '—'}</p></div>}
           </> : <>
             <button className="back-button" onClick={() => { setSection('home'); setUserNotice(''); }}><ArrowLeft size={17} /> Back to dashboard</button>
             <span className="portal-kicker">ADMINISTRATION</span>
