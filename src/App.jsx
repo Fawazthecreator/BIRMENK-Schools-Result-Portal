@@ -29,7 +29,7 @@ export default function App() {
   const [userForm, setUserForm] = useState({ full_name: '', email: '', password: '', role: 'student', admission_number: '', staff_number: '' });
   const [userNotice, setUserNotice] = useState('');
   const [editingStudentId, setEditingStudentId] = useState('');
-  const [studentEditForm, setStudentEditForm] = useState({ full_name: '', admission_number: '' });
+  const [studentEditForm, setStudentEditForm] = useState({ full_name: '', email: '', admission_number: '' });
   const [userBusy, setUserBusy] = useState(false);
   const [userCategory, setUserCategory] = useState('active-students');
   const [schoolClasses, setSchoolClasses] = useState([]);
@@ -170,21 +170,35 @@ export default function App() {
 
   function startEditStudent(user) {
     setEditingStudentId(user.id);
-    setStudentEditForm({ full_name: user.full_name || '', admission_number: user.admission_number || '' });
+    setStudentEditForm({ full_name: user.full_name || '', email: user.email || '', admission_number: user.admission_number || '' });
     setUserNotice('');
   }
 
   async function saveStudentDetails(event) {
     event.preventDefault();
     if (!editingStudentId) return;
+    const fullName = studentEditForm.full_name.trim();
+    const email = studentEditForm.email.trim().toLowerCase();
+    if (!fullName || !email) {
+      setUserNotice('Enter the student name and email address.');
+      return;
+    }
     setUserBusy(true); setUserNotice('');
     try {
-      const { error } = await supabase.from('profiles').update({
-        full_name: studentEditForm.full_name.trim(),
-        admission_number: studentEditForm.admission_number.trim() || null
-      }).eq('id', editingStudentId);
-      if (error) throw error;
-      setUserNotice('Student details updated successfully.');
+      const { data: sessionData, error: sessionError } = await supabase.auth.getSession();
+      const accessToken = sessionData?.session?.access_token;
+      if (sessionError || !accessToken) throw new Error('Your admin session has expired. Sign in again.');
+      const { data, error } = await supabase.functions.invoke('admin-update-student', {
+        headers: { Authorization: `Bearer ${accessToken}` },
+        body: {
+          student_id: editingStudentId,
+          full_name: fullName,
+          email,
+          admission_number: studentEditForm.admission_number.trim() || null
+        }
+      });
+      if (error || data?.error) throw new Error(data?.error || error?.context?.message || error?.message || 'Could not update student details.');
+      setUserNotice('Student name, email and admission number updated successfully.');
       setEditingStudentId('');
       await loadUsers();
     } catch (error) {
@@ -1333,7 +1347,7 @@ export default function App() {
                 <button className="submit-button" type="submit" disabled={userBusy}>{userBusy ? 'Creating account…' : 'Create account'} <UserPlus size={17} /></button>
               </form>
               {userNotice && <p className="notice" role="status">{userNotice}</p>}
-              {editingStudentId && <form className="admin-panel stacked-admin-form" onSubmit={saveStudentDetails}><div className="panel-heading"><h3>Edit student details</h3><button className="refresh-button" type="button" onClick={()=>setEditingStudentId('')}>Cancel</button></div><label>Student full name<input value={studentEditForm.full_name} onChange={e=>setStudentEditForm(v=>({...v,full_name:e.target.value}))} required/></label><label>Admission number<input value={studentEditForm.admission_number} onChange={e=>setStudentEditForm(v=>({...v,admission_number:e.target.value}))}/></label><button className="submit-button" type="submit" disabled={userBusy}>{userBusy?'Saving…':'Save student details'}</button></form>}
+              {editingStudentId && <form className="admin-panel stacked-admin-form" onSubmit={saveStudentDetails}><div className="panel-heading"><h3>Edit student details</h3><button className="refresh-button" type="button" onClick={()=>setEditingStudentId('')}>Cancel</button></div><label>Student full name<input value={studentEditForm.full_name} onChange={e=>setStudentEditForm(v=>({...v,full_name:e.target.value}))} required/></label><label>Email address<input type="email" value={studentEditForm.email} onChange={e=>setStudentEditForm(v=>({...v,email:e.target.value}))} required/></label><label>Admission number<input value={studentEditForm.admission_number} onChange={e=>setStudentEditForm(v=>({...v,admission_number:e.target.value}))}/></label><button className="submit-button" type="submit" disabled={userBusy}>{userBusy?'Saving…':'Save student details'}</button></form>}
               <div className="user-list-heading"><h2>Manage accounts</h2><span>{users.length} total</span></div>
               <div className="user-category-tabs">
                 {[
