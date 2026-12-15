@@ -556,6 +556,29 @@ export default function App() {
                 const shownUsers = users.filter(u => userCategory === 'admins' ? u.role === 'admin' : u.role === (userCategory.includes('students') ? 'student' : 'teacher') && (u.is_active !== false) === userCategory.startsWith('active'));
                 return shownUsers.length ? <div className="user-list">{shownUsers.map(user => <article className="user-row" key={user.id}><div><strong>{user.full_name || 'Name not set'}</strong><span>{user.email || 'No email'}{user.admission_number ? ` · ${user.admission_number}` : ''}{user.staff_number ? ` · ${user.staff_number}` : ''}</span></div>{user.role === 'admin' ? <span className="role-chip">Administrator</span> : user.is_active === false ? <button className="refresh-button" type="button" disabled={userBusy} onClick={() => reactivateSchoolUser(user)}>Reactivate</button> : <button className="refresh-button" type="button" disabled={userBusy} onClick={() => deactivateSchoolUser(user)}><UserX size={15} /> Deactivate</button>}</article>)}</div> : <p className="empty-state">No accounts in this section yet.</p>;
               })()}
+            </div> : section === 'subjects' && !isAdmin ? <div className="academic-management">
+              <div className="admin-panel">
+                <div className="panel-heading"><div><h2>My assigned class</h2><p>Select a student to manage their subject combination.</p></div><button className="refresh-button" type="button" onClick={() => loadTeacherWorkspace()} disabled={teacherWorkspaceBusy}><RefreshCw size={16}/> Refresh</button></div>
+                {teacherRoster.length > 0 && <label className="teacher-student-picker">Student<select value={teacherStudentId} onChange={e=>loadTeacherWorkspace(e.target.value)}><option value="">Select student</option>{teacherRoster.map(row=><option key={row.enrollment_id} value={row.enrollment_id}>{row.student_name} · {row.class_name}{row.admission_number ? ' · '+row.admission_number : ''}</option>)}</select></label>}
+                {teacherStudentId && (() => {
+                  const student = teacherRoster.find(row=>row.enrollment_id===teacherStudentId);
+                  if (!student) return null;
+                  return <div className="teacher-student-workspace">
+                    <div className="student-summary"><strong>{student.student_name}</strong><span>{student.class_name} · {student.school_section==='senior'?'Senior Secondary':student.school_section==='junior'?'Junior Secondary':'Primary'}{student.admission_number ? ' · '+student.admission_number : ''}</span></div>
+                    {student.school_section === 'senior' ? <>
+                      <label className="teacher-student-picker">Department<select value={teacherDepartment} onChange={e=>saveTeacherStudentDepartment(e.target.value)}><option value="">Choose department</option>{seniorDepartments.map(dept=><option key={dept.value} value={dept.value}>{dept.label}</option>)}</select></label>
+                      <h3>Subjects this student actually offers</h3><p className="panel-subtext">Choose the exact subjects for this student. Other students in the same department can have different combinations.</p>
+                      <div className="subject-selection-list">{teacherSubjectOptions.map(subject=><label className="subject-selection-item" key={subject.id}><input type="checkbox" checked={teacherSelectedSubjects.includes(subject.id)} onChange={e=>setTeacherSelectedSubjects(current=>e.target.checked?[...current,subject.id]:current.filter(id=>id!==subject.id))}/>{subject.name}</label>)}</div>
+                      <button className="submit-button" type="button" disabled={teacherWorkspaceBusy||!teacherDepartment} onClick={saveTeacherStudentSubjects}>Save this student's subjects</button>
+                    </> : <>
+                      <h3>Subjects offered</h3><p className="panel-subtext">Every student in this school section automatically takes all subjects listed below.</p>
+                      <div className="simple-chip-list">{teacherSubjectOptions.map(subject=><span className="simple-chip" key={subject.id}>{subject.name}</span>)}</div>
+                    </>}
+                  </div>;
+                })()}
+                {teacherWorkspaceBusy && <p className="empty-state">Loading class records…</p>}
+                {teacherWorkspaceNotice && <p className="notice" role="status">{teacherWorkspaceNotice}</p>}
+              </div>
             </div> : <div className="admin-panel"><p className="empty-state">This section is not connected yet. The next development step will add its database actions.</p></div>}
           </>}
         </section>
