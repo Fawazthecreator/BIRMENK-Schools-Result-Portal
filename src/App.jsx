@@ -1046,7 +1046,7 @@ export default function App() {
               </div>
             </div> : section === 'results' && !isAdmin ? <div className="academic-management">
               <div className="admin-panel">
-                <div className="panel-heading"><div><h2>My class results</h2><p>Choose a student to enter or update their subject scores.</p></div><button className="refresh-button" type="button" onClick={()=>loadTeacherWorkspace()} disabled={teacherWorkspaceBusy}><RefreshCw size={16}/> Refresh</button></div>
+                <div className="panel-heading"><div><h2>My class results</h2><p>Review the whole class score sheet, then open a student to edit their report card.</p></div><button className="refresh-button" type="button" onClick={()=>loadTeacherWorkspace()} disabled={teacherWorkspaceBusy}><RefreshCw size={16}/> Refresh</button></div>
                 <div className="stacked-admin-form"><label>Term<select value={teacherTermId} onChange={e=>setTeacherTermId(e.target.value)}><option value="">Select term</option>{teacherTermOptions.map(t=><option key={t.id} value={t.id}>{t.name}</option>)}</select></label></div>
                 {teacherRoster.length>0&&<div className="class-score-sheet">
                   <div className="score-sheet-heading"><div><h3>Class score sheet</h3><p>Each row is one student. Subject cells show CA, Exam and Total.</p></div><span>{teacherClassScoreRows.length} students</span></div>
