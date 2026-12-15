@@ -189,3 +189,15 @@ button { cursor: pointer; }
 .subject-selection-item { display:flex !important; grid-template-columns:none !important; align-items:center; gap:9px !important; min-height:34px; padding:6px 8px; border-radius:7px; color:#34495b !important; background:#fff; font-size:12px !important; font-weight:600 !important; }
 .subject-selection-item input { width:16px !important; min-height:16px !important; accent-color:#187347; }
 @media(max-width:480px) { .subject-selection-list { grid-template-columns:1fr; } }
+
+/* Senior Secondary subject department mapping */
+.department-fieldset { min-width:0; margin:2px 0 0; padding:13px; border:1px solid #e1e9e3; border-radius:10px; }
+.department-fieldset legend { padding:0 5px; color:#29394b; font-size:12px; font-weight:700; }
+.department-options { display:flex; flex-wrap:wrap; gap:9px 16px; }
+.department-option { display:inline-flex !important; grid-template-columns:none !important; align-items:center; gap:7px !important; color:#405365 !important; font-size:12px !important; font-weight:600 !important; }
+.department-option input { width:16px !important; min-height:16px !important; margin:0; accent-color:#187347; }
+.subject-admin-list { display:grid; gap:10px; margin-top:13px; }
+.subject-admin-row { display:grid; gap:10px; padding:13px; border:1px solid #edf1ee; border-radius:10px; background:#fbfdfb; }
+.subject-admin-name { display:flex; justify-content:space-between; align-items:center; gap:10px; color:#203246; font-size:13px; }
+.save-departments-button { justify-self:start; }
+
