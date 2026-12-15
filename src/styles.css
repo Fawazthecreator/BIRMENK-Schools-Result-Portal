@@ -248,15 +248,15 @@ button { cursor: pointer; }
 }
 
 
-/* Teacher class-wide score matrix */
-.class-score-sheet { margin:18px 0 22px; padding:15px; border:1px solid #e3ebe5; border-radius:12px; background:#fff; }
+/* Teacher class-wide score matrix: contained horizontal scroller */
+.class-score-sheet { margin:18px 0 22px; padding:15px; border:1px solid #e3ebe5; border-radius:12px; background:#fff; width:100%; max-width:100%; min-width:0; box-sizing:border-box; }
 .score-sheet-heading { display:flex; justify-content:space-between; align-items:center; gap:12px; margin-bottom:12px; }
 .score-sheet-heading h3 { margin:0; color:#203246; font:700 15px Manrope,sans-serif; }
 .score-sheet-heading p { margin:5px 0 0; color:#718092; font-size:11px; line-height:1.5; }
 .score-sheet-heading > span { flex-shrink:0; padding:6px 9px; border-radius:20px; color:#176f45; background:#eaf5ee; font-size:10px; font-weight:700; }
-.score-sheet-scroll { margin:0; max-height:65vh; overflow:auto; }
+.score-sheet-scroll { display:block; width:100%; max-width:100%; min-width:0; margin:0; max-height:65vh; overflow-x:auto; overflow-y:auto; -webkit-overflow-scrolling:touch; overscroll-behavior-x:contain; touch-action:pan-x pan-y; }
 .score-matrix { width:max-content !important; min-width:100% !important; border-collapse:separate !important; border-spacing:0; }
-.score-matrix th,.score-matrix td { min-width:112px; text-align:center; }
+.score-matrix th,.score-matrix td { min-width:112px; text-align:center; white-space:nowrap; }
 .score-matrix th { position:sticky; top:0; z-index:2; white-space:normal; line-height:1.35; }
 .score-matrix th small { display:block; margin-top:4px; color:#84918c; font-size:9px; font-weight:600; }
 .score-matrix .student-name-column { position:sticky; left:0; z-index:3; min-width:185px; max-width:220px; text-align:left; background:#f7faf8; }
@@ -267,8 +267,9 @@ button { cursor: pointer; }
 .score-matrix .pending-score-cell { color:#a16b18; background:#fffaf0; }
 .score-matrix .not-offered-cell { color:#aab4ae; background:#f8faf8; }
 @media(max-width:600px) {
-  .class-score-sheet { padding:12px; }
+  .class-score-sheet { padding:12px; overflow:hidden; }
   .score-sheet-heading { align-items:flex-start; }
+  .score-sheet-scroll { max-height:60vh; }
   .score-matrix .student-name-column { min-width:150px; }
   .score-matrix th,.score-matrix td { min-width:105px; padding:10px 8px; }
 }
