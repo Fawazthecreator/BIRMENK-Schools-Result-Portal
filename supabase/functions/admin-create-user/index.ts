@@ -1,0 +1,92 @@
+import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+
+const corsHeaders = {
+  "Access-Control-Allow-Origin": "*",
+  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
+  "Access-Control-Allow-Methods": "POST, OPTIONS",
+};
+
+Deno.serve(async (req) => {
+  if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
+  if (req.method !== "POST") return reply({ error: "Method not allowed" }, 405);
+
+  try {
+    const supabaseUrl = Deno.env.get("SUPABASE_URL");
+    const anonKey = Deno.env.get("SUPABASE_ANON_KEY");
+    const serviceRoleKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
+    if (!supabaseUrl || !anonKey || !serviceRoleKey) {
+      return reply({ error: "The account service is not configured. Contact the system administrator." }, 500);
+    }
+
+    const authHeader = req.headers.get("Authorization");
+    if (!authHeader?.startsWith("Bearer ")) return reply({ error: "Sign in as an administrator first." }, 401);
+    const token = authHeader.slice("Bearer ".length);
+
+    const userClient = createClient(supabaseUrl, anonKey, {
+      global: { headers: { Authorization: authHeader } },
+      auth: { persistSession: false, autoRefreshToken: false },
+    });
+    const { data: authData, error: authError } = await userClient.auth.getUser(token);
+    if (authError || !authData.user) return reply({ error: "Your session is invalid. Sign in again." }, 401);
+
+    const adminClient = createClient(supabaseUrl, serviceRoleKey, {
+      auth: { persistSession: false, autoRefreshToken: false },
+    });
+    const { data: requester, error: requesterError } = await adminClient
+      .from("profiles").select("role, is_active").eq("id", authData.user.id).single();
+    if (requesterError || requester?.role !== "admin" || requester.is_active !== true) {
+      return reply({ error: "Administrator access required." }, 403);
+    }
+
+    const body = await req.json();
+    const fullName = String(body.full_name ?? "").trim();
+    const email = String(body.email ?? "").trim().toLowerCase();
+    const password = String(body.password ?? "");
+    const role = String(body.role ?? "");
+    const admissionNumber = body.admission_number ? String(body.admission_number).trim() : null;
+    const staffNumber = body.staff_number ? String(body.staff_number).trim() : null;
+
+    if (!fullName || !email || !password || !["student", "teacher"].includes(role)) {
+      return reply({ error: "Enter a name, email, password and valid account type." }, 400);
+    }
+    if (password.length < 8) return reply({ error: "The temporary password must be at least 8 characters." }, 400);
+    if (role === "student" && staffNumber) return reply({ error: "A student account cannot have a staff number." }, 400);
+    if (role === "teacher" && admissionNumber) return reply({ error: "A teacher account cannot have an admission number." }, 400);
+
+    const { data: created, error: createError } = await adminClient.auth.admin.createUser({
+      email,
+      password,
+      email_confirm: true,
+      user_metadata: { full_name: fullName },
+    });
+    if (createError || !created.user) {
+      return reply({ error: createError?.message || "Could not create the account." }, 400);
+    }
+
+    const profileUpdate: Record<string, unknown> = {
+      full_name: fullName,
+      email,
+      role,
+      admission_number: role === "student" ? admissionNumber : null,
+      staff_number: role === "teacher" ? staffNumber : null,
+      is_active: true,
+    };
+    const { error: updateError } = await adminClient
+      .from("profiles").update(profileUpdate).eq("id", created.user.id);
+    if (updateError) {
+      await adminClient.auth.admin.deleteUser(created.user.id);
+      return reply({ error: "The school profile could not be completed. The new account was rolled back." }, 500);
+    }
+
+    return reply({ id: created.user.id, full_name: fullName, email, role }, 200);
+  } catch (_error) {
+    return reply({ error: "Unexpected server error while creating the account." }, 500);
+  }
+});
+
+function reply(payload: Record<string, unknown>, status = 200) {
+  return new Response(JSON.stringify(payload), {
+    status,
+    headers: { ...corsHeaders, "Content-Type": "application/json" },
+  });
+}
