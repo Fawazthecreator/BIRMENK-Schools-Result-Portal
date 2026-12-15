@@ -66,6 +66,12 @@ export default function App() {
   const [adminResultsBusy, setAdminResultsBusy] = useState(false);
   const [adminResultsNotice, setAdminResultsNotice] = useState('');
   const [reportSavingId, setReportSavingId] = useState('');
+  const [codeSessions, setCodeSessions] = useState([]);
+  const [codeTerms, setCodeTerms] = useState([]);
+  const [codeTermId, setCodeTermId] = useState('');
+  const [generatedCodes, setGeneratedCodes] = useState([]);
+  const [codesBusy, setCodesBusy] = useState(false);
+  const [codesNotice, setCodesNotice] = useState('');
 
 
   async function loadProfile(user) {
@@ -401,6 +407,50 @@ export default function App() {
     if (profile?.role === 'admin' && section === 'results' && resultSessionId && resultTermId && resultClassId) loadAdminResults();
   }, [profile?.id, section, resultSessionId, resultTermId, resultClassId, resultClasses.length]);
 
+  async function loadResultCodeOptions() {
+    if (!supabase) return;
+    setCodesBusy(true); setCodesNotice('');
+    const [sessions, terms] = await Promise.all([
+      supabase.from('academic_sessions').select('id,name,is_current').order('created_at', { ascending: false }),
+      supabase.from('terms').select('id,name,session_id,is_current').order('name')
+    ]);
+    const failed = [sessions, terms].find(x => x.error);
+    if (failed) setCodesNotice(failed.error.message);
+    else {
+      setCodeSessions(sessions.data || []);
+      setCodeTerms(terms.data || []);
+      const currentSession = (sessions.data || []).find(x => x.is_current) || (sessions.data || [])[0];
+      const sessionTerms = (terms.data || []).filter(x => x.session_id === currentSession?.id);
+      setCodeTermId(current => current || sessionTerms.find(x => x.is_current)?.id || sessionTerms[0]?.id || '');
+    }
+    setCodesBusy(false);
+  }
+
+  useEffect(() => {
+    if (profile?.role === 'admin' && section === 'codes') {
+      setGeneratedCodes([]);
+      loadResultCodeOptions();
+    }
+  }, [profile?.id, section]);
+
+  async function generateResultAccessCodes() {
+    if (!codeTermId) { setCodesNotice('Select a term first.'); return; }
+    const selectedTerm = codeTerms.find(x => x.id === codeTermId);
+    if (!window.confirm('Generate or regenerate result access codes for every active student enrolled in this term? Any previously issued code for this term will stop working.')) return;
+    setCodesBusy(true); setCodesNotice('');
+    setGeneratedCodes([]);
+    try {
+      const { data, error } = await supabase.rpc('admin_generate_term_result_codes', { target_term_id: codeTermId });
+      if (error) throw error;
+      setGeneratedCodes(data || []);
+      setCodesNotice((data || []).length
+        ? 'Codes generated for ' + data.length + ' enrolled student(s) in ' + (selectedTerm?.name || 'the selected term') + '. Save or distribute these codes now; they are shown only in this generated result.'
+        : 'No active students are enrolled in this term’s academic session.');
+    } catch (error) {
+      setCodesNotice(error?.message || 'Could not generate result access codes.');
+    } finally { setCodesBusy(false); }
+  }
+
   function updateAdminScore(enrollmentId, subjectId, field, value) {
     setAdminReportRows(rows => rows.map(row => row.enrollmentId !== enrollmentId ? row : ({
       ...row, subjects: row.subjects.map(subject => subject.subjectId !== subjectId ? subject : { ...subject, [field]: value })
@@ -692,7 +742,19 @@ export default function App() {
             <h1>{activeSection?.title || (section === 'subjects' ? (isAdmin ? 'My subjects' : 'My assigned class') : (isAdmin ? 'My results' : 'Prepare report cards'))}</h1>
             <p className="portal-intro">{activeSection?.description || 'This section is being connected to your school records.'}</p>
 
-            {section === 'results' && isAdmin ? <div className="academic-management">
+            {section === 'codes' && isAdmin ? <div className="academic-management">
+              <div className="admin-panel">
+                <div className="panel-heading"><div><h2>Generate student result codes</h2><p>Generate one private code per active student enrolled in the selected term. Regenerating replaces all previous codes for that term.</p></div><button className="refresh-button" type="button" onClick={loadResultCodeOptions} disabled={codesBusy}><RefreshCw size={16}/> Refresh</button></div>
+                <div className="stacked-admin-form">
+                  <label>Academic session<select value={codeTerms.find(x=>x.id===codeTermId)?.session_id || ''} onChange={e=>{const term=codeTerms.find(x=>x.session_id===e.target.value);setCodeTermId(term?.id || '');setGeneratedCodes([]);}}><option value="">Select session</option>{codeSessions.map(x=><option key={x.id} value={x.id}>{x.name}</option>)}</select></label>
+                  <label>Term<select value={codeTermId} onChange={e=>{setCodeTermId(e.target.value);setGeneratedCodes([]);}}><option value="">Select term</option>{codeTerms.filter(x=>x.session_id===(codeTerms.find(t=>t.id===codeTermId)?.session_id || codeSessions.find(s=>s.is_current)?.id || codeSessions[0]?.id)).map(x=><option key={x.id} value={x.id}>{x.name}</option>)}</select></label>
+                  <button className="submit-button" type="button" onClick={generateResultAccessCodes} disabled={codesBusy || !codeTermId}>{codesBusy ? 'Generating…' : 'Generate access codes'}</button>
+                </div>
+                <p className="panel-subtext">Each code unlocks the student’s published exam scores and total for all applicable subjects in that term. CA scores remain available without a code. The portal stores only a secure hash of each code, so previously generated plain-text codes cannot be retrieved later.</p>
+                {codesNotice && <p className="notice" role="status">{codesNotice}</p>}
+                {generatedCodes.length > 0 && <div className="academic-group"><h3>Newly generated codes ({generatedCodes.length})</h3><div className="user-list">{generatedCodes.map(item=><article className="user-row" key={item.student_id}><div><strong>{item.student_name}</strong><span>{item.admission_number || 'No admission number'}</span></div><strong className="access-code-value">{item.access_code}</strong></article>)}</div><button className="refresh-button" type="button" onClick={()=>GenUI.copy(generatedCodes.map(x=>[x.student_name,x.admission_number||'',x.access_code].join('\t')).join('\n'))}>Copy all codes</button></div>}
+              </div>
+            </div> : section === 'results' && isAdmin ? <div className="academic-management">
               <div className="admin-panel">
                 <div className="panel-heading"><div><h2>Review class results</h2><p>Check score entry, correct marks and add the Principal's Remark before publishing.</p></div><button className="refresh-button" type="button" onClick={loadAdminResults} disabled={adminResultsBusy}><RefreshCw size={16}/> Refresh</button></div>
                 <div className="stacked-admin-form">
