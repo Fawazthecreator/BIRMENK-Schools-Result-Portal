@@ -523,25 +523,29 @@ export default function App() {
   async function loadEnrollmentData() {
     if (!supabase) return;
     setEnrollmentBusy(true); setEnrollmentNotice('');
-    const [sessions, terms, students, classes, enrollments] = await Promise.all([
-      supabase.from('academic_sessions').select('id,name,is_current').order('created_at', { ascending: false }),
-      supabase.from('terms').select('id,name,session_id,is_current').order('name'),
-      supabase.from('profiles').select('id,full_name,email,admission_number').eq('role','student').eq('is_active',true).order('full_name'),
-      supabase.from('classes').select('id,name,school_section').order('school_section').order('name'),
-      supabase.from('student_enrollments').select('id,student_id,class_id,session_id')
-    ]);
-    const failed = [sessions,terms,students,classes,enrollments].find(x=>x.error);
-    if (failed) setEnrollmentNotice(failed.error.message);
-    else {
-      setAcademicSessions(sessions.data||[]); setAcademicTerms(terms.data||[]);
-      setCurrentTermSelectionId(current => (terms.data||[]).some(term => term.id === current) ? current : (terms.data||[]).find(term => term.is_current)?.id || '');
-      setEnrollableStudents(students.data||[]); setSchoolClasses(classes.data||[]);
-      setExistingEnrollments(enrollments.data||[]);
-      const currentSession = (sessions.data||[]).find(x=>x.is_current) || (sessions.data||[])[0];
-      setTermForm(v=>({...v,session_id:v.session_id||currentSession?.id||''}));
-      setEnrollmentForm(v=>({...v,session_id:v.session_id||currentSession?.id||'',class_id:v.class_id||(classes.data||[])[0]?.id||''}));
+    try {
+      const [sessions, terms, students, classes, enrollments] = await Promise.all([
+        supabase.from('academic_sessions').select('id,name,is_current').order('created_at', { ascending: false }),
+        supabase.from('terms').select('id,name,session_id,is_current').order('name'),
+        supabase.from('profiles').select('id,full_name,email,admission_number').eq('role','student').eq('is_active',true).order('full_name'),
+        supabase.from('classes').select('id,name,school_section').order('school_section').order('name'),
+        supabase.from('student_enrollments').select('id,student_id,class_id,session_id')
+      ]);
+      const failed = [sessions, terms, students, classes, enrollments].find(x => x.error);
+      if (failed) throw failed.error;
+      setAcademicSessions(sessions.data || []);
+      setAcademicTerms(terms.data || []);
+      setCurrentTermSelectionId(current => (terms.data || []).some(term => term.id === current) ? current : (terms.data || []).find(term => term.is_current)?.id || '');
+      setEnrollableStudents(students.data || []);
+      setSchoolClasses(classes.data || []);
+      setExistingEnrollments(enrollments.data || []);
+      const currentSession = (sessions.data || []).find(x => x.is_current) || (sessions.data || [])[0];
+      setEnrollmentForm(v => ({ ...v, session_id: v.session_id || currentSession?.id || '', class_id: v.class_id || (classes.data || [])[0]?.id || '' }));
+    } catch (error) {
+      setEnrollmentNotice(error?.message || 'Could not load academic sessions and enrolment data.');
+    } finally {
+      setEnrollmentBusy(false);
     }
-    setEnrollmentBusy(false);
   }
   useEffect(() => { if(profile?.role==='admin' && section==='enrolments') loadEnrollmentData(); }, [profile?.id,section]);
 
