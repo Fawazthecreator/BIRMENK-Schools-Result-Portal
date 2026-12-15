@@ -221,9 +221,9 @@ using (
   ))
   or (select public.is_admin())
   or exists (
-    select 1 from public.results r
-    join public.student_enrollments se on se.id = r.enrollment_id
-    where r.id = results.id and (select public.is_assigned_teacher(se.class_id, r.subject_id))
+    select 1 from public.student_enrollments se
+    where se.id = results.enrollment_id
+      and (select public.is_assigned_teacher(se.class_id, results.subject_id))
   )
 );
 create policy "results_teacher_insert_draft" on public.results
