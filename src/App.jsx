@@ -133,18 +133,40 @@ export default function App() {
   }
   useEffect(() => { if(profile?.role==='admin' && section==='classes') loadAcademicData(); }, [profile?.id,section]);
   async function addSchoolClass(e) {
-    e.preventDefault(); setAcademicNotice('');
-    const name=newClassName.trim(); if(!name)return;
-    setAcademicBusy(true); const {error}=await supabase.from('classes').insert({name});
-    if(error)setAcademicNotice(error.message); else {setNewClassName('');setAcademicNotice('Class added.');await loadAcademicData();}
-    setAcademicBusy(false);
+    e?.preventDefault?.();
+    const name = newClassName.trim();
+    if (!name) { setAcademicNotice('Enter a class name first.'); return; }
+    if (!supabase) { setAcademicNotice('Database connection is not ready. Please refresh the page.'); return; }
+    setAcademicBusy(true); setAcademicNotice('Saving class...');
+    try {
+      const { error } = await supabase.from('classes').insert({ name });
+      if (error) throw error;
+      setNewClassName('');
+      setAcademicNotice('Class added successfully.');
+      await loadAcademicData();
+    } catch (error) {
+      setAcademicNotice(error?.message || 'Could not add this class. Please try again.');
+    } finally {
+      setAcademicBusy(false);
+    }
   }
   async function addSchoolSubject(e) {
-    e.preventDefault(); setAcademicNotice('');
-    const name=newSubjectName.trim(); if(!name)return;
-    setAcademicBusy(true); const {error}=await supabase.from('subjects').insert({name});
-    if(error)setAcademicNotice(error.message); else {setNewSubjectName('');setAcademicNotice('Subject added.');await loadAcademicData();}
-    setAcademicBusy(false);
+    e?.preventDefault?.();
+    const name = newSubjectName.trim();
+    if (!name) { setAcademicNotice('Enter a subject name first.'); return; }
+    if (!supabase) { setAcademicNotice('Database connection is not ready. Please refresh the page.'); return; }
+    setAcademicBusy(true); setAcademicNotice('Saving subject...');
+    try {
+      const { error } = await supabase.from('subjects').insert({ name });
+      if (error) throw error;
+      setNewSubjectName('');
+      setAcademicNotice('Subject added successfully.');
+      await loadAcademicData();
+    } catch (error) {
+      setAcademicNotice(error?.message || 'Could not add this subject. Please try again.');
+    } finally {
+      setAcademicBusy(false);
+    }
   }
   async function linkSubjectToClass(e) {
     e.preventDefault(); setAcademicNotice(''); setAcademicBusy(true);
