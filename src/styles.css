@@ -439,3 +439,29 @@ button { cursor: pointer; }
   .collapsible-heading { padding: 16px; }
   .collapsible-content { padding: 0 16px 16px; }
 }
+
+
+/* Keep teacher score tables inside the phone viewport */
+.academic-management,
+.academic-management > .admin-panel,
+.class-score-sheet,
+.class-score-sheet .collapsible-content {
+  width:100%;
+  max-width:100%;
+  min-width:0;
+  box-sizing:border-box;
+}
+.class-score-sheet .score-sheet-scroll {
+  display:block;
+  width:100%;
+  max-width:100%;
+  min-width:0;
+  overflow-x:auto;
+  overflow-y:auto;
+  -webkit-overflow-scrolling:touch;
+  overscroll-behavior-x:contain;
+}
+.class-score-sheet .score-matrix {
+  width:max-content !important;
+  min-width:100% !important;
+}
