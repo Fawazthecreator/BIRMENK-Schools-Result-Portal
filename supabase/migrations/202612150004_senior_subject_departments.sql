@@ -39,8 +39,8 @@ begin
      or cardinality(target_departments) = 0
      or exists (
        select 1
-       from unnest(target_departments) as d
-       where d not in ('science', 'arts', 'commercial')
+       from unnest(target_departments) as item(department)
+       where item.department not in ('science', 'arts', 'commercial')
      ) then
     raise exception 'Choose at least one valid department.';
   end if;
