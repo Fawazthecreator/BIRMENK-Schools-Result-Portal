@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { GraduationCap, Eye, EyeOff, ArrowRight, ShieldCheck, LogOut, Users, BookOpen, ClipboardList, KeyRound, ArrowLeft, UserPlus, RefreshCw, UserX } from 'lucide-react';
+import { GraduationCap, Eye, EyeOff, ArrowRight, ShieldCheck, LogOut, Users, BookOpen, ClipboardList, KeyRound, ArrowLeft, UserPlus, RefreshCw, UserX, Trash2 } from 'lucide-react';
 import { supabase } from './lib/supabase';
 
 const roles = ['Student', 'Teacher', 'Admin'];
@@ -168,6 +168,25 @@ export default function App() {
       setAcademicBusy(false);
     }
   }
+  async function removeSchoolSubject(subject) {
+    const confirmed = window.confirm(`Remove ${subject.name}? This will also remove its class links and teacher assignments. Subjects already used in results cannot be removed.`);
+    if (!confirmed) return;
+    setAcademicBusy(true);
+    setAcademicNotice(`Removing ${subject.name}...`);
+    try {
+      const { error } = await supabase.from('subjects').delete().eq('id', subject.id);
+      if (error) throw error;
+      setAcademicNotice(`${subject.name} removed successfully.`);
+      await loadAcademicData();
+    } catch (error) {
+      setAcademicNotice(error?.message?.includes('foreign key') || error?.code === '23503'
+        ? 'This subject is already used in student results, so it cannot be removed. Keep it for the existing report cards.'
+        : error?.message || 'Could not remove this subject. Please try again.');
+    } finally {
+      setAcademicBusy(false);
+    }
+  }
+
   async function linkSubjectToClass(e) {
     e.preventDefault(); setAcademicNotice(''); setAcademicBusy(true);
     const {error}=await supabase.from('class_subjects').insert(linkForm);
@@ -343,7 +362,7 @@ export default function App() {
               </div>
               <div className="admin-panel"><h2 className="academic-title">Subjects</h2><p className="panel-subtext">Add the subjects taught at the school.</p>
                 <form className="inline-admin-form" onSubmit={addSchoolSubject}><input value={newSubjectName} onChange={e=>setNewSubjectName(e.target.value)} placeholder="e.g. Mathematics" required /><button className="refresh-button" type="submit" disabled={academicBusy}>Add subject</button></form>
-                <div className="simple-chip-list">{schoolSubjects.map(x=><span className="simple-chip" key={x.id}>{x.name}</span>)}{!schoolSubjects.length&&<p className="empty-state">No subjects added yet.</p>}</div>
+                <div className="simple-chip-list">{schoolSubjects.map(x=><span className="simple-chip subject-chip" key={x.id}><span>{x.name}</span><button type="button" className="icon-danger-button" aria-label={`Remove ${x.name}`} title={`Remove ${x.name}`} disabled={academicBusy} onClick={()=>removeSchoolSubject(x)}><Trash2 size={15}/></button></span>)}{!schoolSubjects.length&&<p className="empty-state">No subjects added yet.</p>}</div>
               </div>
               <div className="admin-panel"><h2 className="academic-title">Link subjects to classes</h2><p className="panel-subtext">Choose which subjects are offered by each class.</p>
                 <form className="stacked-admin-form" onSubmit={linkSubjectToClass}><label>Class<select value={linkForm.class_id} onChange={e=>setLinkForm({...linkForm,class_id:e.target.value})} required><option value="">Select class</option>{schoolClasses.map(x=><option key={x.id} value={x.id}>{x.name}</option>)}</select></label>
