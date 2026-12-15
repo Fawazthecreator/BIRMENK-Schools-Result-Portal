@@ -66,6 +66,14 @@ export default function App() {
   const [adminResultsBusy, setAdminResultsBusy] = useState(false);
   const [adminResultsNotice, setAdminResultsNotice] = useState('');
   const [reportSavingId, setReportSavingId] = useState('');
+  const [adminSelectedEnrollmentId, setAdminSelectedEnrollmentId] = useState('');
+  const [adminScoreSubjectId, setAdminScoreSubjectId] = useState('');
+  const [adminScoreForm, setAdminScoreForm] = useState({ ca: '', exam: '' });
+  const [teacherTermOptions, setTeacherTermOptions] = useState([]);
+  const [teacherTermId, setTeacherTermId] = useState('');
+  const [teacherScoreSubjectId, setTeacherScoreSubjectId] = useState('');
+  const [teacherScoreForm, setTeacherScoreForm] = useState({ ca: '', exam: '' });
+  const [teacherScoreBusy, setTeacherScoreBusy] = useState(false);
   const [codeSessions, setCodeSessions] = useState([]);
   const [codeTerms, setCodeTerms] = useState([]);
   const [codeTermId, setCodeTermId] = useState('');
@@ -156,6 +164,15 @@ export default function App() {
       const { data: roster, error: rosterError } = await supabase.rpc('teacher_get_class_roster');
       if (rosterError) throw rosterError;
       setTeacherRoster(roster || []);
+      const [{ data: terms, error: termsError }] = await Promise.all([
+        supabase.from('terms').select('id,name,session_id,is_current').order('name')
+      ]);
+      if (termsError) throw termsError;
+      setTeacherTermOptions(terms || []);
+      const rosterSession = (roster || []).find(x => x.enrollment_id === (preferredId || teacherStudentId))?.session_id || (roster || [])[0]?.session_id;
+      const sessionTerms = (terms || []).filter(x => x.session_id === rosterSession);
+      setTeacherTermId(current => current && sessionTerms.some(x => x.id === current) ? current : (sessionTerms.find(x => x.is_current)?.id || sessionTerms[0]?.id || ''));
+
       const chosen = (roster || []).find(x => x.enrollment_id === (preferredId || teacherStudentId)) || (roster || [])[0];
       if (!chosen) {
         setTeacherStudentId('');
@@ -801,24 +818,24 @@ export default function App() {
                   <label>Class<select value={resultClassId} onChange={e=>setResultClassId(e.target.value)}><option value="">Select class</option>{resultClasses.map(x=><option key={x.id} value={x.id}>{x.name}</option>)}</select></label>
                 </div>
                 {adminResultsBusy && <p className="empty-state">Loading class results…</p>}
-                {!adminResultsBusy && adminReportRows.length > 0 && <div className="academic-group"><h3>Class progress</h3><p className="panel-subtext">{adminReportRows.filter(row=>row.subjects.length>0&&row.subjects.every(x=>x.ca!==''&&x.exam!=='')).length} of {adminReportRows.length} student reports have all required scores entered.</p></div>}
-                {!adminResultsBusy && adminReportRows.map(row=>{
-                  const complete = row.subjects.length > 0 && row.subjects.every(x=>x.ca!==''&&x.exam!=='');
-                  return <article className="admin-panel" key={row.enrollmentId}>
-                    <div className="panel-heading"><div><h2>{row.studentName}</h2><p>{row.admissionNumber || 'No admission number'} · {row.subjects.length} applicable subjects</p></div><span className="role-chip">{row.reportStatus==='published'?'Published':complete?'Scores complete':'In progress'}</span></div>
-                    {!row.subjects.length ? <p className="empty-state">No subjects are assigned to this student yet. Check the student's subject selection.</p> :
-                      <div className="subject-admin-list">{row.subjects.map(subject=><div className="subject-admin-row" key={subject.subjectId}>
-                        <div className="subject-admin-name"><strong>{subject.subjectName}</strong><span>{subject.status==='published'?'Published':'Draft'}</span></div>
-                        <div className="admin-form">
-                          <label>CA (0–40)<input type="number" min="0" max="40" step="0.5" value={subject.ca} onChange={e=>updateAdminScore(row.enrollmentId,subject.subjectId,'ca',e.target.value)} /></label>
-                          <label>Exam (0–60)<input type="number" min="0" max="60" step="0.5" value={subject.exam} onChange={e=>updateAdminScore(row.enrollmentId,subject.subjectId,'exam',e.target.value)} /></label>
-                          <label>Total<input value={subject.ca!==''&&subject.exam!==''?Number(subject.ca)+Number(subject.exam):'Pending'} readOnly /></label>
-                        </div>
-                      </div>)}</div>}
-                    <label className="stacked-admin-form">Principal's Remark<textarea rows="3" value={row.principalRemark} onChange={e=>setAdminReportRows(rows=>rows.map(item=>item.enrollmentId===row.enrollmentId?{...item,principalRemark:e.target.value}:item))} placeholder="Enter the principal's remark for this student" /></label>
-                    <div className="panel-heading"><button className="submit-button" type="button" disabled={reportSavingId===row.enrollmentId} onClick={()=>saveAdminStudentReport(row)}>{reportSavingId===row.enrollmentId?'Saving…':'Save marks & remark'}</button><button className="refresh-button" type="button" disabled={!complete||reportSavingId===row.enrollmentId||row.reportStatus==='published'} onClick={()=>publishAdminStudentReport(row)}>Publish report</button></div>
-                  </article>;
-                })}
+                {!adminResultsBusy && adminReportRows.length > 0 && <>
+                  <div className="academic-group"><h3>Class progress</h3><p className="panel-subtext">{adminReportRows.filter(row=>row.subjects.length>0&&row.subjects.every(x=>x.ca!==''&&x.exam!=='')).length} of {adminReportRows.length} student reports have all required scores entered. Select a student to enter or review scores.</p></div>
+                  <div className="results-roster-table"><table><thead><tr><th>Student</th><th>Admission no.</th><th>Subjects</th><th>Progress</th><th>Status</th></tr></thead><tbody>{adminReportRows.map(row=>{const complete=row.subjects.length>0&&row.subjects.every(x=>x.ca!==''&&x.exam!=='');return <tr key={row.enrollmentId} className={adminSelectedEnrollmentId===row.enrollmentId?'selected-result-row':''} onClick={()=>{setAdminSelectedEnrollmentId(row.enrollmentId);setAdminScoreSubjectId(row.subjects[0]?.subjectId||'');setAdminScoreForm({ca:row.subjects[0]?.ca??'',exam:row.subjects[0]?.exam??''});}}><td><button type="button" className="student-row-link">{row.studentName}</button></td><td>{row.admissionNumber||'—'}</td><td>{row.subjects.length}</td><td>{row.subjects.filter(x=>x.ca!==''&&x.exam!=='').length}/{row.subjects.length}</td><td><span className="role-chip">{row.reportStatus==='published'?'Published':complete?'Complete':'In progress'}</span></td></tr>})}</tbody></table></div>
+                </>}
+                {!adminResultsBusy && adminSelectedEnrollmentId && (()=>{const row=adminReportRows.find(x=>x.enrollmentId===adminSelectedEnrollmentId);if(!row)return null;const selected=row.subjects.find(x=>x.subjectId===adminScoreSubjectId)||row.subjects[0];return <article className="admin-panel result-detail-panel">
+                  <div className="panel-heading"><div><h2>{row.studentName}</h2><p>{row.admissionNumber||'No admission number'} · {row.subjects.length} applicable subjects</p></div><button type="button" className="refresh-button" onClick={()=>setAdminSelectedEnrollmentId('')}>Back to class list</button></div>
+                  {!row.subjects.length?<p className="empty-state">No subjects are assigned to this student yet. Check the student's subject selection.</p>:<>
+                    <div className="stacked-admin-form">
+                      <label>Subject<select value={adminScoreSubjectId} onChange={e=>{const subject=row.subjects.find(x=>x.subjectId===e.target.value);setAdminScoreSubjectId(e.target.value);setAdminScoreForm({ca:subject?.ca??'',exam:subject?.exam??''});}}>{row.subjects.map(x=><option key={x.subjectId} value={x.subjectId}>{x.subjectName}</option>)}</select></label>
+                      <label>Test / CA score (0–40)<input type="number" min="0" max="40" step="0.5" value={adminScoreForm.ca} onChange={e=>setAdminScoreForm(v=>({...v,ca:e.target.value}))}/></label>
+                      <label>Exam score (0–60)<input type="number" min="0" max="60" step="0.5" value={adminScoreForm.exam} onChange={e=>setAdminScoreForm(v=>({...v,exam:e.target.value}))}/></label>
+                      <label>Total<input readOnly value={adminScoreForm.ca!==''&&adminScoreForm.exam!==''?Number(adminScoreForm.ca)+Number(adminScoreForm.exam):'Pending'}/></label>
+                    </div>
+                    <button className="submit-button" type="button" disabled={reportSavingId===row.enrollmentId} onClick={()=>{const subjects=row.subjects.map(x=>x.subjectId===adminScoreSubjectId?{...x,ca:adminScoreForm.ca,exam:adminScoreForm.exam}:x);saveAdminStudentReport({...row,subjects});}}>Save this subject's scores</button>
+                  </>}
+                  <label className="stacked-admin-form">Principal's Remark<textarea rows="3" value={row.principalRemark} onChange={e=>setAdminReportRows(rows=>rows.map(item=>item.enrollmentId===row.enrollmentId?{...item,principalRemark:e.target.value}:item))} placeholder="Enter the principal's remark for this student"/></label>
+                  <div className="panel-heading"><button className="submit-button" type="button" disabled={reportSavingId===row.enrollmentId} onClick={()=>saveAdminStudentReport(row)}>Save all scores & remark</button><button className="refresh-button" type="button" disabled={!row.subjects.length||!row.subjects.every(x=>x.ca!==''&&x.exam!=='')||reportSavingId===row.enrollmentId||row.reportStatus==='published'} onClick={()=>publishAdminStudentReport(row)}>Publish report</button></div>
+                </article>})()}
                 {!adminResultsBusy && resultSessionId && resultTermId && resultClassId && !adminReportRows.length && <p className="empty-state">No students are enrolled in this class for the selected academic session.</p>}
                 {adminResultsNotice && <p className="notice" role="status">{adminResultsNotice}</p>}
               </div>
@@ -908,6 +925,21 @@ export default function App() {
                 })()}
                 {teacherWorkspaceBusy && <p className="empty-state">Loading class records…</p>}
                 {teacherWorkspaceNotice && <p className="notice" role="status">{teacherWorkspaceNotice}</p>}
+              </div>
+            </div> : section === 'results' && !isAdmin ? <div className="academic-management">
+              <div className="admin-panel">
+                <div className="panel-heading"><div><h2>My class results</h2><p>Choose a student to enter or update their subject scores.</p></div><button className="refresh-button" type="button" onClick={()=>loadTeacherWorkspace()} disabled={teacherWorkspaceBusy}><RefreshCw size={16}/> Refresh</button></div>
+                <div className="stacked-admin-form"><label>Term<select value={teacherTermId} onChange={e=>setTeacherTermId(e.target.value)}><option value="">Select term</option>{teacherTermOptions.map(t=><option key={t.id} value={t.id}>{t.name}</option>)}</select></label></div>
+                {teacherRoster.length>0&&<div className="results-roster-table"><table><thead><tr><th>Student</th><th>Class</th><th>Admission no.</th><th>Action</th></tr></thead><tbody>{teacherRoster.filter(x=>!teacherTermId||x.session_id===teacherTermOptions.find(t=>t.id===teacherTermId)?.session_id).map(row=><tr key={row.enrollment_id} className={teacherStudentId===row.enrollment_id?'selected-result-row':''}><td>{row.student_name}</td><td>{row.class_name}</td><td>{row.admission_number||'—'}</td><td><button className="refresh-button" type="button" onClick={async()=>{await loadTeacherWorkspace(row.enrollment_id);setTeacherScoreSubjectId('');setTeacherScoreForm({ca:'',exam:''});}}>Open</button></td></tr>)}</tbody></table></div>}
+                {teacherStudentId&&teacherRoster.some(x=>x.enrollment_id===teacherStudentId)&&<div className="admin-panel result-detail-panel">
+                  <div className="panel-heading"><div><h2>{teacherRoster.find(x=>x.enrollment_id===teacherStudentId)?.student_name}</h2><p>{teacherRoster.find(x=>x.enrollment_id===teacherStudentId)?.class_name}</p></div><button className="refresh-button" type="button" onClick={()=>setTeacherStudentId('')}>Back to class list</button></div>
+                  <div className="stacked-admin-form"><label>Subject<select value={teacherScoreSubjectId} onChange={async e=>{const id=e.target.value;setTeacherScoreSubjectId(id);setTeacherScoreForm({ca:'',exam:''});if(!id||!teacherTermId)return;const {data,error}=await supabase.from('results').select('ca_score,exam_score').eq('enrollment_id',teacherStudentId).eq('subject_id',id).eq('term_id',teacherTermId).maybeSingle();if(error){setTeacherWorkspaceNotice(error.message);return;}setTeacherScoreForm({ca:data?.ca_score??'',exam:data?.exam_score??''});}}><option value="">Select subject</option>{teacherSubjectOptions.filter(x=>teacherSelectedSubjects.includes(x.id)).map(x=><option key={x.id} value={x.id}>{x.name}</option>)}</select></label>
+                    <label>Test / CA score (0–40)<input type="number" min="0" max="40" step="0.5" value={teacherScoreForm.ca} onChange={e=>setTeacherScoreForm(v=>({...v,ca:e.target.value}))}/></label>
+                    <label>Exam score (0–60)<input type="number" min="0" max="60" step="0.5" value={teacherScoreForm.exam} onChange={e=>setTeacherScoreForm(v=>({...v,exam:e.target.value}))}/></label>
+                  </div>
+                  <button className="submit-button" type="button" disabled={teacherScoreBusy||!teacherScoreSubjectId||!teacherTermId} onClick={async()=>{const ca=teacherScoreForm.ca===''?null:Number(teacherScoreForm.ca);const exam=teacherScoreForm.exam===''?null:Number(teacherScoreForm.exam);if(ca!==null&&(!Number.isFinite(ca)||ca<0||ca>40)){setTeacherWorkspaceNotice('Test / CA scores must be between 0 and 40.');return;}if(exam!==null&&(!Number.isFinite(exam)||exam<0||exam>60)){setTeacherWorkspaceNotice('Exam scores must be between 0 and 60.');return;}setTeacherScoreBusy(true);setTeacherWorkspaceNotice('');try{const {error}=await supabase.from('results').upsert({enrollment_id:teacherStudentId,subject_id:teacherScoreSubjectId,term_id:teacherTermId,ca_score:ca,exam_score:exam,entered_by:profile.id,status:'draft'},{onConflict:'enrollment_id,subject_id,term_id'});if(error)throw error;setTeacherWorkspaceNotice('Scores saved successfully.');}catch(error){setTeacherWorkspaceNotice(error?.message||'Could not save these scores.');}finally{setTeacherScoreBusy(false);}}}>{teacherScoreBusy?'Saving…':'Save scores'}</button>
+                </div>}
+                {teacherWorkspaceBusy&&<p className="empty-state">Loading class records…</p>}{teacherWorkspaceNotice&&<p className="notice" role="status">{teacherWorkspaceNotice}</p>}
               </div>
             </div> : <div className="admin-panel"><p className="empty-state">This section is not connected yet. The next development step will add its database actions.</p></div>}
           </>}
