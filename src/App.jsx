@@ -83,6 +83,8 @@ export default function App() {
   const [teacherPsychomotor, setTeacherPsychomotor] = useState(() => makeTraitScores(psychomotorTraits));
   const [teacherAffective, setTeacherAffective] = useState(() => makeTraitScores(affectiveTraits));
   const [teacherRemark, setTeacherRemark] = useState('');
+  const [teacherDaysOpened, setTeacherDaysOpened] = useState('');
+  const [teacherDaysAttended, setTeacherDaysAttended] = useState('');
   const [teacherReportBusy, setTeacherReportBusy] = useState(false);
   const [codeSessions, setCodeSessions] = useState([]);
   const [codeTerms, setCodeTerms] = useState([]);
@@ -219,8 +221,10 @@ export default function App() {
       setTeacherPsychomotor(makeTraitScores(psychomotorTraits));
       setTeacherAffective(makeTraitScores(affectiveTraits));
       setTeacherRemark('');
+      setTeacherDaysOpened('');
+      setTeacherDaysAttended('');
       const { data, error } = await supabase.from('student_term_reports')
-        .select('psychomotor_scores,affective_scores,teacher_remark')
+        .select('psychomotor_scores,affective_scores,teacher_remark,days_school_opened,days_attended')
         .eq('enrollment_id', teacherStudentId).eq('term_id', teacherTermId).maybeSingle();
       if (!active) return;
       if (error) { setTeacherWorkspaceNotice(error.message); return; }
@@ -228,6 +232,8 @@ export default function App() {
         setTeacherPsychomotor({ ...makeTraitScores(psychomotorTraits), ...(data.psychomotor_scores || {}) });
         setTeacherAffective({ ...makeTraitScores(affectiveTraits), ...(data.affective_scores || {}) });
         setTeacherRemark(data.teacher_remark || '');
+        setTeacherDaysOpened(data.days_school_opened ?? '');
+        setTeacherDaysAttended(data.days_attended ?? '');
       }
     })();
     return () => { active = false; };
@@ -237,6 +243,12 @@ export default function App() {
     if (!teacherStudentId || !teacherTermId) return;
     if (!teacherTermOptions.find(term => term.id === teacherTermId)?.is_current) {
       setTeacherWorkspaceNotice('This is a previous term. Teachers can view it but cannot edit it.');
+      return;
+    }
+    const daysOpened = teacherDaysOpened === '' ? null : Number(teacherDaysOpened);
+    const daysAttended = teacherDaysAttended === '' ? null : Number(teacherDaysAttended);
+    if (!Number.isInteger(daysOpened) || daysOpened < 0 || !Number.isInteger(daysAttended) || daysAttended < 0 || daysAttended > daysOpened) {
+      setTeacherWorkspaceNotice('Enter valid attendance: days attended must be between 0 and days school opened.');
       return;
     }
     for (const [traits, scores] of [[psychomotorTraits, teacherPsychomotor], [affectiveTraits, teacherAffective]]) {
@@ -258,13 +270,14 @@ export default function App() {
       const { error } = await supabase.from('student_term_reports').upsert({
         enrollment_id: teacherStudentId, term_id: teacherTermId,
         principal_remark: existingReport?.principal_remark || '',
+        days_school_opened: daysOpened, days_attended: daysAttended,
         psychomotor_scores: Object.fromEntries(Object.entries(teacherPsychomotor).map(([key,value]) => [key, Number(value)])),
         affective_scores: Object.fromEntries(Object.entries(teacherAffective).map(([key,value]) => [key, Number(value)])),
         teacher_remark: teacherRemark.trim(), teacher_id: profile.id, status: 'draft',
         updated_by: profile.id, updated_at: new Date().toISOString()
       }, { onConflict: 'enrollment_id,term_id' });
       if (error) throw error;
-      setTeacherWorkspaceNotice('Assessment traits and class teacher remark saved.');
+      setTeacherWorkspaceNotice('Attendance, assessment traits and class teacher remark saved.');
     } catch (error) {
       setTeacherWorkspaceNotice(error?.message || 'Could not save the report-card details.');
     } finally { setTeacherReportBusy(false); }
@@ -1067,6 +1080,11 @@ export default function App() {
                   </div>
                   <button className="submit-button" type="button" disabled={!teacherCanEditTerm||teacherScoreBusy||!teacherScoreSubjectId||!teacherTermId} onClick={async()=>{const ca=teacherScoreForm.ca===''?null:Number(teacherScoreForm.ca);const exam=teacherScoreForm.exam===''?null:Number(teacherScoreForm.exam);if(ca!==null&&(!Number.isFinite(ca)||ca<0||ca>40)){setTeacherWorkspaceNotice('Test / CA scores must be between 0 and 40.');return;}if(exam!==null&&(!Number.isFinite(exam)||exam<0||exam>60)){setTeacherWorkspaceNotice('Exam scores must be between 0 and 60.');return;}setTeacherScoreBusy(true);setTeacherWorkspaceNotice('');try{const {error}=await supabase.from('results').upsert({enrollment_id:teacherStudentId,subject_id:teacherScoreSubjectId,term_id:teacherTermId,ca_score:ca,exam_score:exam,entered_by:profile.id,status:'draft'},{onConflict:'enrollment_id,subject_id,term_id'});if(error)throw error;setTeacherWorkspaceNotice('Scores saved successfully.');setTeacherRoster(rows=>[...rows]);}catch(error){setTeacherWorkspaceNotice(error?.message||'Could not save these scores.');}finally{setTeacherScoreBusy(false);}}} >{teacherScoreBusy?'Saving…':'Save scores'}</button>
                   <div className="admin-panel teacher-assessment-panel">
+                    <h3>Attendance</h3>
+                    <div className="stacked-admin-form">
+                      <label>Days school opened<input disabled={!teacherCanEditTerm} type="number" min="0" step="1" value={teacherDaysOpened} onChange={e=>setTeacherDaysOpened(e.target.value)} placeholder="Enter total school days" /></label>
+                      <label>Days attended by student<input disabled={!teacherCanEditTerm} type="number" min="0" max={teacherDaysOpened === '' ? undefined : Number(teacherDaysOpened)} step="1" value={teacherDaysAttended} onChange={e=>setTeacherDaysAttended(e.target.value)} placeholder="Enter days attended" /></label>
+                    </div>
                     <h3>Psychomotor assessment</h3><p className="panel-subtext">Score each trait from 1 (lowest) to 5 (highest).</p>
                     <div className="stacked-admin-form">{psychomotorTraits.map(trait=><label key={trait}>{trait}<select disabled={!teacherCanEditTerm} value={teacherPsychomotor[trait]} onChange={e=>setTeacherPsychomotor(v=>({...v,[trait]:e.target.value}))}><option value="">Select score</option>{[1,2,3,4,5].map(n=><option key={n} value={n}>{n}</option>)}</select></label>)}</div>
                     <h3>Affective behaviour</h3>
