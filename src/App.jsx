@@ -769,6 +769,10 @@ export default function App() {
   }
 
   async function saveAdminStudentReport(row) {
+    if (row.reportStatus === 'published') {
+      setAdminResultsNotice('This class is already published. Reopen the class results before making corrections.');
+      return;
+    }
     setReportSavingId(row.enrollmentId); setAdminResultsNotice('');
     try {
       const scoreRows = row.subjects.map(subject => {
@@ -960,6 +964,7 @@ export default function App() {
       });
       if (error) throw error;
       setAcademicNotice('Class teacher assigned. They can enter scores for every subject in this class.');
+      await loadAcademicData();
     } catch (error) {
       setAcademicNotice(error?.message || 'Could not assign this class teacher.');
     } finally {
@@ -1248,10 +1253,10 @@ export default function App() {
                       <label>Exam score (0–60)<input type="number" min="0" max="60" step="0.5" value={adminScoreForm.exam} onChange={e=>setAdminScoreForm(v=>({...v,exam:e.target.value}))}/></label>
                       <label>Total<input readOnly value={adminScoreForm.ca!==''&&adminScoreForm.exam!==''?Number(adminScoreForm.ca)+Number(adminScoreForm.exam):'Pending'}/></label>
                     </div>
-                    <button className="submit-button" type="button" disabled={reportSavingId===row.enrollmentId} onClick={()=>{const subjects=row.subjects.map(x=>x.subjectId===adminScoreSubjectId?{...x,ca:adminScoreForm.ca,exam:adminScoreForm.exam}:x);saveAdminStudentReport({...row,subjects});}}>Save this subject's scores</button>
+                    <button className="submit-button" type="button" disabled={reportSavingId===row.enrollmentId||row.reportStatus==='published'} onClick={()=>{const subjects=row.subjects.map(x=>x.subjectId===adminScoreSubjectId?{...x,ca:adminScoreForm.ca,exam:adminScoreForm.exam}:x);saveAdminStudentReport({...row,subjects});}}>Save this subject's scores</button>
                   </>}
                   <label className="stacked-admin-form">Principal's Remark<textarea rows="3" value={row.principalRemark} onChange={e=>setAdminReportRows(rows=>rows.map(item=>item.enrollmentId===row.enrollmentId?{...item,principalRemark:e.target.value}:item))} placeholder="Enter the principal's remark for this student"/></label>
-                  <div className="panel-heading"><button className="submit-button" type="button" disabled={reportSavingId===row.enrollmentId} onClick={()=>saveAdminStudentReport(row)}>Save all scores & remark</button><span className="admin-role-note">{row.reportStatus==='published'?'Published — reopen the whole class to make corrections.':'Not yet published'}</span></div>
+                  <div className="panel-heading"><button className="submit-button" type="button" disabled={reportSavingId===row.enrollmentId||row.reportStatus==='published'} onClick={()=>saveAdminStudentReport(row)}>Save all scores & remark</button><span className="admin-role-note">{row.reportStatus==='published'?'Published — reopen the whole class to make corrections.':'Not yet published'}</span></div>
                 </article>})()}
                 {!adminResultsBusy && resultSessionId && resultTermId && resultClassId && !adminReportRows.length && <p className="empty-state">No students are enrolled in this class for the selected academic session.</p>}
                 {adminResultsNotice && <p className="notice" role="status">{adminResultsNotice}</p>}
