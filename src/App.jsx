@@ -6,6 +6,7 @@ const roles = ['Student', 'Teacher', 'Admin'];
 const adminSections = [
   { id: 'users', icon: Users, title: 'User management', description: 'Create and manage student and teacher accounts.' },
   { id: 'classes', icon: BookOpen, title: 'Classes & subjects', description: 'Organise classes, subjects and teacher assignments.' },
+  { id: 'enrolments', icon: Users, title: 'Sessions & enrolment', description: 'Create academic sessions, terms and place students in classes.' },
   { id: 'results', icon: ClipboardList, title: 'Results management', description: 'Manage assessment marks and publish term results.' },
   { id: 'codes', icon: KeyRound, title: 'Result access codes', description: 'Generate one secure code per student for each term.' },
 ];
@@ -45,6 +46,15 @@ export default function App() {
   const [teacherDepartment, setTeacherDepartment] = useState('');
   const [teacherWorkspaceBusy, setTeacherWorkspaceBusy] = useState(false);
   const [teacherWorkspaceNotice, setTeacherWorkspaceNotice] = useState('');
+  const [academicSessions, setAcademicSessions] = useState([]);
+  const [academicTerms, setAcademicTerms] = useState([]);
+  const [enrollableStudents, setEnrollableStudents] = useState([]);
+  const [existingEnrollments, setExistingEnrollments] = useState([]);
+  const [sessionForm, setSessionForm] = useState({ name: '', is_current: true });
+  const [termForm, setTermForm] = useState({ session_id: '', name: 'First Term', is_current: true });
+  const [enrollmentForm, setEnrollmentForm] = useState({ student_id: '', class_id: '', session_id: '' });
+  const [enrollmentNotice, setEnrollmentNotice] = useState('');
+  const [enrollmentBusy, setEnrollmentBusy] = useState(false);
 
 
   async function loadProfile(user) {
@@ -220,6 +230,66 @@ export default function App() {
     setAcademicBusy(false);
   }
   useEffect(() => { if(profile?.role==='admin' && section==='classes') loadAcademicData(); }, [profile?.id,section]);
+
+  async function loadEnrollmentData() {
+    if (!supabase) return;
+    setEnrollmentBusy(true); setEnrollmentNotice('');
+    const [sessions, terms, students, classes, enrollments] = await Promise.all([
+      supabase.from('academic_sessions').select('id,name,is_current').order('created_at', { ascending: false }),
+      supabase.from('terms').select('id,name,session_id,is_current').order('name'),
+      supabase.from('profiles').select('id,full_name,email,admission_number').eq('role','student').eq('is_active',true).order('full_name'),
+      supabase.from('classes').select('id,name,school_section').order('school_section').order('name'),
+      supabase.from('student_enrollments').select('id,student_id,class_id,session_id')
+    ]);
+    const failed = [sessions,terms,students,classes,enrollments].find(x=>x.error);
+    if (failed) setEnrollmentNotice(failed.error.message);
+    else {
+      setAcademicSessions(sessions.data||[]); setAcademicTerms(terms.data||[]);
+      setEnrollableStudents(students.data||[]); setSchoolClasses(classes.data||[]);
+      setExistingEnrollments(enrollments.data||[]);
+      const currentSession = (sessions.data||[]).find(x=>x.is_current) || (sessions.data||[])[0];
+      setTermForm(v=>({...v,session_id:v.session_id||currentSession?.id||''}));
+      setEnrollmentForm(v=>({...v,session_id:v.session_id||currentSession?.id||'',class_id:v.class_id||(classes.data||[])[0]?.id||''}));
+    }
+    setEnrollmentBusy(false);
+  }
+  useEffect(() => { if(profile?.role==='admin' && section==='enrolments') loadEnrollmentData(); }, [profile?.id,section]);
+
+  async function createAcademicSession(e) {
+    e.preventDefault(); setEnrollmentBusy(true); setEnrollmentNotice('');
+    try {
+      if (sessionForm.is_current) {
+        const { error: clearError } = await supabase.from('academic_sessions').update({is_current:false}).eq('is_current',true);
+        if (clearError) throw clearError;
+      }
+      const { error } = await supabase.from('academic_sessions').insert({name:sessionForm.name.trim(),is_current:sessionForm.is_current});
+      if (error) throw error;
+      setSessionForm({name:'',is_current:false}); setEnrollmentNotice('Academic session created.'); await loadEnrollmentData();
+    } catch(error) { setEnrollmentNotice(error.message||'Could not create session.'); }
+    finally { setEnrollmentBusy(false); }
+  }
+  async function createAcademicTerm(e) {
+    e.preventDefault(); setEnrollmentBusy(true); setEnrollmentNotice('');
+    try {
+      if (termForm.is_current) {
+        const { error: clearError } = await supabase.from('terms').update({is_current:false}).eq('session_id',termForm.session_id).eq('is_current',true);
+        if (clearError) throw clearError;
+      }
+      const { error } = await supabase.from('terms').insert({session_id:termForm.session_id,name:termForm.name.trim(),is_current:termForm.is_current});
+      if (error) throw error;
+      setEnrollmentNotice('Term created successfully.'); await loadEnrollmentData();
+    } catch(error) { setEnrollmentNotice(error.message||'Could not create term.'); }
+    finally { setEnrollmentBusy(false); }
+  }
+  async function enrolStudent(e) {
+    e.preventDefault(); setEnrollmentBusy(true); setEnrollmentNotice('');
+    try {
+      const { error } = await supabase.from('student_enrollments').insert(enrollmentForm);
+      if (error) throw error;
+      setEnrollmentNotice('Student enrolled in the selected class and session.'); await loadEnrollmentData();
+    } catch(error) { setEnrollmentNotice(error.code==='23505'?'This student is already enrolled for that academic session.':error.message||'Could not enrol student.'); }
+    finally { setEnrollmentBusy(false); }
+  }
   async function addSchoolClass(e) {
     e?.preventDefault?.();
     const name = newClassName.trim();
@@ -465,7 +535,18 @@ export default function App() {
             <h1>{activeSection?.title || (section === 'subjects' ? (isAdmin ? 'My subjects' : 'My assigned class') : (isAdmin ? 'My results' : 'Prepare report cards'))}</h1>
             <p className="portal-intro">{activeSection?.description || 'This section is being connected to your school records.'}</p>
 
-            {section === 'classes' ? <div className="academic-management">
+            {section === 'enrolments' ? <div className="academic-management">
+              <div className="admin-panel"><div className="panel-heading"><div><h2>Academic sessions</h2><p>Create the school year and mark the active session.</p></div><button className="refresh-button" type="button" onClick={loadEnrollmentData} disabled={enrollmentBusy}><RefreshCw size={16}/> Refresh</button></div>
+                <form className="stacked-admin-form" onSubmit={createAcademicSession}><label>Session name<input value={sessionForm.name} onChange={e=>setSessionForm(v=>({...v,name:e.target.value}))} placeholder="e.g. 2026/2027" required /></label><label className="check-line"><input type="checkbox" checked={sessionForm.is_current} onChange={e=>setSessionForm(v=>({...v,is_current:e.target.checked}))}/> Set as current session</label><button className="submit-button" type="submit" disabled={enrollmentBusy}>Create session</button></form>
+                <div className="simple-chip-list">{academicSessions.map(x=><span className="simple-chip" key={x.id}>{x.name}{x.is_current?' · Current':''}</span>)}{!academicSessions.length&&<p className="empty-state">No academic sessions yet.</p>}</div>
+              </div>
+              <div className="admin-panel"><h2 className="academic-title">Terms</h2><p className="panel-subtext">Create the terms that belong to each academic session.</p><form className="stacked-admin-form" onSubmit={createAcademicTerm}><label>Academic session<select value={termForm.session_id} onChange={e=>setTermForm(v=>({...v,session_id:e.target.value}))} required><option value="">Select session</option>{academicSessions.map(x=><option key={x.id} value={x.id}>{x.name}</option>)}</select></label><label>Term name<select value={termForm.name} onChange={e=>setTermForm(v=>({...v,name:e.target.value}))}><option>First Term</option><option>Second Term</option><option>Third Term</option></select></label><label className="check-line"><input type="checkbox" checked={termForm.is_current} onChange={e=>setTermForm(v=>({...v,is_current:e.target.checked}))}/> Set as current term for this session</label><button className="submit-button" type="submit" disabled={enrollmentBusy||!academicSessions.length}>Create term</button></form>
+                {academicSessions.map(session=><div className="academic-group" key={session.id}><h3>{session.name}</h3><div className="simple-chip-list">{academicTerms.filter(t=>t.session_id===session.id).map(t=><span className="simple-chip" key={t.id}>{t.name}{t.is_current?' · Current':''}</span>)}{!academicTerms.some(t=>t.session_id===session.id)&&<p className="empty-state">No terms created for this session.</p>}</div></div>)}
+              </div>
+              <div className="admin-panel"><h2 className="academic-title">Enrol students into classes</h2><p className="panel-subtext">Each student should have one class enrolment per academic session. Their class teacher will then see them in the roster.</p><form className="stacked-admin-form" onSubmit={enrolStudent}><label>Student<select value={enrollmentForm.student_id} onChange={e=>setEnrollmentForm(v=>({...v,student_id:e.target.value}))} required><option value="">Select student</option>{enrollableStudents.map(x=><option key={x.id} value={x.id}>{x.full_name}{x.admission_number?' · '+x.admission_number:''}</option>)}</select></label><label>Class<select value={enrollmentForm.class_id} onChange={e=>setEnrollmentForm(v=>({...v,class_id:e.target.value}))} required><option value="">Select class</option>{schoolClasses.map(x=><option key={x.id} value={x.id}>{x.name} · {x.school_section==='senior'?'Senior':x.school_section==='junior'?'Junior':'Primary'}</option>)}</select></label><label>Academic session<select value={enrollmentForm.session_id} onChange={e=>setEnrollmentForm(v=>({...v,session_id:e.target.value}))} required><option value="">Select session</option>{academicSessions.map(x=><option key={x.id} value={x.id}>{x.name}</option>)}</select></label><button className="submit-button" type="submit" disabled={enrollmentBusy||!enrollableStudents.length||!schoolClasses.length||!academicSessions.length}>Enrol student</button></form>
+                <h3>Current enrolments ({existingEnrollments.length})</h3><div className="user-list">{existingEnrollments.map(en=>{const student=enrollableStudents.find(x=>x.id===en.student_id);const cls=schoolClasses.find(x=>x.id===en.class_id);const ses=academicSessions.find(x=>x.id===en.session_id);return <article className="user-row" key={en.id}><div><strong>{student?.full_name||'Student record'}</strong><span>{cls?.name||'Class'} · {ses?.name||'Session'}</span></div></article>;})}{!existingEnrollments.length&&<p className="empty-state">No students enrolled yet.</p>}</div>
+              </div>{enrollmentNotice&&<p className="notice" role="status">{enrollmentNotice}</p>}
+            </div> : section === 'classes' ? <div className="academic-management">
               <div className="admin-panel"><div className="panel-heading"><div><h2>School classes</h2><p>Add every class name and place it under the correct school section.</p></div><button className="refresh-button" onClick={loadAcademicData} disabled={academicBusy}><RefreshCw size={16} /> Refresh</button></div>
                 <form className="stacked-admin-form" onSubmit={addSchoolClass}>
                   <label>School section<select value={newClassSection} onChange={e=>setNewClassSection(e.target.value)} required>{schoolSections.map(x=><option key={x.value} value={x.value}>{x.label}</option>)}</select></label>
