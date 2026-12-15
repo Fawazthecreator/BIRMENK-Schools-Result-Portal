@@ -184,7 +184,7 @@ export default function App() {
     if (!supabase || profile?.role !== 'student') return;
     setStudentPortalBusy(true); setStudentPortalNotice('');
     try {
-      const [{ data: enrollments, error: enrollmentError }, { data: sessions, error: sessionError }, { data: terms, error: termError }, { data: announcements, error: announcementError }] = await Promise.all([
+      const [{ data: enrollments, error: enrollmentError }, { data: sessions, error: sessionError }, { data: terms, error: termError }, { data: announcements }] = await Promise.all([
         supabase.from('student_enrollments').select('id,session_id,class_id,created_at').eq('student_id', profile.id).order('created_at', { ascending: false }),
         supabase.from('academic_sessions').select('id,name,is_current').order('created_at', { ascending: false }),
         supabase.from('terms').select('id,name,session_id,is_current,starts_on').order('starts_on', { ascending: false }),
