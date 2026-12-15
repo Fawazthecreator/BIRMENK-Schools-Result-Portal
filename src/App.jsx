@@ -28,9 +28,6 @@ export default function App() {
   const [userCategory, setUserCategory] = useState('active-students');
   const [schoolClasses, setSchoolClasses] = useState([]);
   const [schoolSubjects, setSchoolSubjects] = useState([]);
-  const [classSubjects, setClassSubjects] = useState([]);
-  const [subjectClassId, setSubjectClassId] = useState('');
-  const [selectedSubjectIds, setSelectedSubjectIds] = useState([]);
   const [schoolTeachers, setSchoolTeachers] = useState([]);
   const [academicBusy, setAcademicBusy] = useState(false);
   const [academicNotice, setAcademicNotice] = useState('');
@@ -119,20 +116,17 @@ export default function App() {
   async function loadAcademicData() {
     if (!supabase) return;
     setAcademicBusy(true); setAcademicNotice('');
-    const [c, sub, links, teachers] = await Promise.all([
+    const [c, sub, teachers] = await Promise.all([
       supabase.from('classes').select('id,name,level_order,school_section').order('school_section').order('level_order').order('name'),
       supabase.from('subjects').select('id,name,code,school_section').order('school_section').order('name'),
-      supabase.from('class_subjects').select('id,class_id,subject_id'),
       supabase.from('profiles').select('id,full_name,email').eq('role','teacher').eq('is_active',true).order('full_name')
     ]);
-    const failed=[c,sub,links,teachers].find(x=>x.error);
+    const failed=[c,sub,teachers].find(x=>x.error);
     if(failed) setAcademicNotice(failed.error.message);
     else {
-      setSchoolClasses(c.data||[]); setSchoolSubjects(sub.data||[]); setClassSubjects(links.data||[]);
+      setSchoolClasses(c.data||[]); setSchoolSubjects(sub.data||[]);
       setSchoolTeachers(teachers.data||[]);
       const firstClass = c.data?.[0]?.id || '';
-      setSubjectClassId(v=>v || firstClass);
-      setSelectedSubjectIds((links.data||[]).filter(x=>x.class_id===(subjectClassId || firstClass)).map(x=>x.subject_id));
       setAssignmentForm(v=>({...v,teacher_id:v.teacher_id||teachers.data?.[0]?.id||'',class_id:v.class_id||firstClass,subject_id:v.subject_id||sub.data?.[0]?.id||''}));
     }
     setAcademicBusy(false);
@@ -174,25 +168,6 @@ export default function App() {
       setAcademicBusy(false);
     }
   }
-  async function saveClassSubjects(e) {
-    e.preventDefault();
-    if (!subjectClassId) { setAcademicNotice('Choose a class first.'); return; }
-    setAcademicBusy(true); setAcademicNotice('Saving subjects linked to this class...');
-    try {
-      const { error: deleteError } = await supabase.from('class_subjects').delete().eq('class_id', subjectClassId);
-      if (deleteError) throw deleteError;
-      if (selectedSubjectIds.length) {
-        const rows = selectedSubjectIds.map(subject_id => ({ class_id: subjectClassId, subject_id }));
-        const { error: insertError } = await supabase.from('class_subjects').insert(rows);
-        if (insertError) throw insertError;
-      }
-      setAcademicNotice('Class subject list saved successfully.');
-      await loadAcademicData();
-    } catch (error) {
-      setAcademicNotice(error?.message || 'Could not save the class subject list.');
-    } finally { setAcademicBusy(false); }
-  }
-
   async function removeSchoolSubject(subject) {
     const confirmed = window.confirm(`Remove ${subject.name}? This will also remove its class links and teacher assignments. Subjects already used in results cannot be removed.`);
     if (!confirmed) return;
@@ -407,20 +382,13 @@ export default function App() {
                 </form>
                 {schoolSections.map(sectionItem=><div className="academic-group" key={sectionItem.value}><h3>{sectionItem.label}</h3><div className="simple-chip-list">{schoolClasses.filter(x=>x.school_section===sectionItem.value).map(x=><span className="simple-chip" key={x.id}>{x.name}</span>)}{!schoolClasses.some(x=>x.school_section===sectionItem.value)&&<p className="empty-state">No classes added in this section yet.</p>}</div></div>)}
               </div>
-              <div className="admin-panel"><h2 className="academic-title">School subjects</h2><p className="panel-subtext">Add the complete subject master list for each section. Include every senior-school department's subjects here; the class teacher will choose each student's subjects when preparing the report card.</p>
+              <div className="admin-panel"><h2 className="academic-title">School subjects</h2><p className="panel-subtext">Add the complete subject list for each school section. Every Primary and Junior Secondary student takes all subjects in their section. Senior Secondary students choose from the senior subject list according to their department.</p>
                 <form className="stacked-admin-form" onSubmit={addSchoolSubject}>
                   <label>School section<select value={newSubjectSection} onChange={e=>setNewSubjectSection(e.target.value)} required>{schoolSections.map(x=><option key={x.value} value={x.value}>{x.label}</option>)}</select></label>
                   <label>Subject name<input value={newSubjectName} onChange={e=>setNewSubjectName(e.target.value)} placeholder="e.g. Mathematics" required /></label>
                   <button className="submit-button" type="submit" disabled={academicBusy}>Add subject</button>
                 </form>
                 {schoolSections.map(sectionItem=><div className="academic-group" key={sectionItem.value}><h3>{sectionItem.label} subjects</h3><div className="simple-chip-list">{schoolSubjects.filter(x=>x.school_section===sectionItem.value).map(x=><span className="simple-chip subject-chip" key={x.id}><span>{x.name}</span><button type="button" className="icon-danger-button" aria-label={`Remove ${x.name}`} title={`Remove ${x.name}`} disabled={academicBusy} onClick={()=>removeSchoolSubject(x)}><Trash2 size={15}/></button></span>)}{!schoolSubjects.some(x=>x.school_section===sectionItem.value)&&<p className="empty-state">No subjects added in this section yet.</p>}</div></div>)}
-              </div>
-              <div className="admin-panel"><h2 className="academic-title">Link subjects to each class</h2><p className="panel-subtext">Choose the complete subject pool available to this class. Primary and Junior Secondary students automatically take every linked subject. For Senior Secondary, link all available subjects; the class teacher will choose the student's department and applicable subjects.</p>
-                <form className="stacked-admin-form" onSubmit={saveClassSubjects}>
-                  <label>Class<select value={subjectClassId} onChange={e=>{const id=e.target.value;setSubjectClassId(id);setSelectedSubjectIds(classSubjects.filter(x=>x.class_id===id).map(x=>x.subject_id));}} required><option value="">Select class</option>{schoolClasses.map(x=><option key={x.id} value={x.id}>{x.name}</option>)}</select></label>
-                  {subjectClassId ? <div className="subject-selection-list">{schoolSubjects.filter(x=>x.school_section===schoolClasses.find(c=>c.id===subjectClassId)?.school_section).map(subject=><label className="subject-selection-item" key={subject.id}><input type="checkbox" checked={selectedSubjectIds.includes(subject.id)} onChange={e=>setSelectedSubjectIds(v=>e.target.checked?[...v,subject.id]:v.filter(id=>id!==subject.id))}/><span>{subject.name}</span></label>)}</div> : <p className="empty-state">Add a class first.</p>}
-                  <button className="submit-button" type="submit" disabled={academicBusy||!subjectClassId}>Save subjects for this class</button>
-                </form>
               </div>
               <div className="admin-panel"><h2 className="academic-title">Assign class teacher</h2><p className="panel-subtext">Choose one teacher for a class. That teacher enters scores for every subject using the handwritten marks from subject teachers.</p>
                 <form className="stacked-admin-form" onSubmit={assignTeacherToClass}><label>Class teacher<select value={assignmentForm.teacher_id} onChange={e=>setAssignmentForm({...assignmentForm,teacher_id:e.target.value})} required><option value="">Select teacher</option>{schoolTeachers.map(x=><option key={x.id} value={x.id}>{x.full_name||x.email}</option>)}</select></label>
