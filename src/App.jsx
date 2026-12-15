@@ -445,7 +445,7 @@ export default function App() {
                   <p className="admin-role-note">The assigned teacher can prepare report cards and enter all subjects for this class. Subject teachers do not need portal accounts.</p>
                   <button className="submit-button" type="submit" disabled={academicBusy||!schoolTeachers.length||!schoolClasses.length}>Assign class teacher</button></form>
                 {!schoolTeachers.length&&<p className="empty-state">Create an active teacher account in User Management before assigning a class teacher.</p>}
-              </div></div>{academicNotice&&<p className="notice" role="status">{academicNotice}</p>}
+              </div>{academicNotice&&<p className="notice" role="status">{academicNotice}</p>}
             </div> : section === 'users' ? <div className="admin-panel">
               <div className="panel-heading"><div><h2>Create account</h2><p>Add a student or teacher to BIRMENK Schools.</p></div><button className="refresh-button" onClick={loadUsers} disabled={usersLoading}><RefreshCw size={16} /> Refresh</button></div>
               <form className="admin-form" onSubmit={createSchoolUser}>
