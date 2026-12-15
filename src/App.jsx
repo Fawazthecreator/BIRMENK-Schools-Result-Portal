@@ -195,7 +195,16 @@ export default function App() {
       if (termError) throw termError;
       if (announcementError) throw announcementError;
       const activeSession = (sessions || []).find(x => x.is_current);
-      const chosenEnrollment = (enrollments || []).find(x => x.session_id === activeSession?.id) || (enrollments || [])[0] || null;
+      let chosenEnrollment = (enrollments || []).find(x => x.session_id === activeSession?.id) || (enrollments || [])[0] || null;
+      if (chosenEnrollment) {
+        const [{ data: classData, error: classError }, { data: sessionData, error: sessionDataError }] = await Promise.all([
+          supabase.from('classes').select('name').eq('id', chosenEnrollment.class_id).maybeSingle(),
+          supabase.from('academic_sessions').select('name').eq('id', chosenEnrollment.session_id).maybeSingle()
+        ]);
+        if (classError) throw classError;
+        if (sessionDataError) throw sessionDataError;
+        chosenEnrollment = { ...chosenEnrollment, class_name: classData?.name || '', session_name: sessionData?.name || '' };
+      }
       setStudentEnrollment(chosenEnrollment);
       setStudentAnnouncements(announcements || []);
       const sessionTerms = (terms || []).filter(x => x.session_id === chosenEnrollment?.session_id);
