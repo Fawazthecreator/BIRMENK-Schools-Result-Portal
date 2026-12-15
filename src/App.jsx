@@ -195,11 +195,36 @@ export default function App() {
     setAcademicBusy(false);
   }
   async function assignTeacherToClass(e) {
-    e.preventDefault(); setAcademicNotice(''); setAcademicBusy(true);
-    const {error}=await supabase.from('teacher_assignments').insert({teacher_id:assignmentForm.teacher_id,class_id:assignmentForm.class_id,subject_id:assignmentForm.subject_id||null});
-    if(error)setAcademicNotice(error.code==='23505'?'This teacher assignment already exists.':error.message);
-    else setAcademicNotice('Teacher assigned successfully.');
-    setAcademicBusy(false);
+    e.preventDefault();
+    setAcademicNotice('');
+    if (!assignmentForm.teacher_id || !assignmentForm.class_id) {
+      setAcademicNotice('Choose both a teacher and a class.');
+      return;
+    }
+    setAcademicBusy(true);
+    try {
+      const { data: existing, error: lookupError } = await supabase
+        .from('teacher_assignments')
+        .select('id')
+        .eq('class_id', assignmentForm.class_id)
+        .is('subject_id', null);
+      if (lookupError) throw lookupError;
+      if (existing?.length) {
+        setAcademicNotice('This class already has a class teacher assigned. Remove or change that assignment before adding another.');
+        return;
+      }
+      const { error } = await supabase.from('teacher_assignments').insert({
+        teacher_id: assignmentForm.teacher_id,
+        class_id: assignmentForm.class_id,
+        subject_id: null
+      });
+      if (error) throw error;
+      setAcademicNotice('Class teacher assigned. They can enter scores for every subject in this class.');
+    } catch (error) {
+      setAcademicNotice(error?.message || 'Could not assign this class teacher.');
+    } finally {
+      setAcademicBusy(false);
+    }
   }
 
 
@@ -369,12 +394,13 @@ export default function App() {
                   <label>Subject<select value={linkForm.subject_id} onChange={e=>setLinkForm({...linkForm,subject_id:e.target.value})} required><option value="">Select subject</option>{schoolSubjects.map(x=><option key={x.id} value={x.id}>{x.name}</option>)}</select></label><button className="submit-button" type="submit" disabled={academicBusy||!schoolClasses.length||!schoolSubjects.length}>Link subject</button></form>
                 <div className="linked-subject-list">{classSubjects.map(link=><div className="linked-subject-row" key={link.id}><strong>{schoolClasses.find(x=>x.id===link.class_id)?.name||'Class'}</strong><span>{schoolSubjects.find(x=>x.id===link.subject_id)?.name||'Subject'}</span></div>)}{!classSubjects.length&&<p className="empty-state">No class-subject links yet.</p>}</div>
               </div>
-              <div className="admin-panel"><h2 className="academic-title">Assign teachers</h2><p className="panel-subtext">Assign an active teacher to a class and, optionally, a specific subject.</p>
-                <form className="stacked-admin-form" onSubmit={assignTeacherToClass}><label>Teacher<select value={assignmentForm.teacher_id} onChange={e=>setAssignmentForm({...assignmentForm,teacher_id:e.target.value})} required><option value="">Select teacher</option>{schoolTeachers.map(x=><option key={x.id} value={x.id}>{x.full_name||x.email}</option>)}</select></label>
-                  <label>Class<select value={assignmentForm.class_id} onChange={e=>setAssignmentForm({...assignmentForm,class_id:e.target.value})} required><option value="">Select class</option>{schoolClasses.map(x=><option key={x.id} value={x.id}>{x.name}</option>)}</select></label>
-                  <label>Subject<select value={assignmentForm.subject_id} onChange={e=>setAssignmentForm({...assignmentForm,subject_id:e.target.value})}><option value="">Class teacher (all subjects)</option>{schoolSubjects.map(x=><option key={x.id} value={x.id}>{x.name}</option>)}</select></label><button className="submit-button" type="submit" disabled={academicBusy||!schoolTeachers.length||!schoolClasses.length}>Assign teacher</button></form>
-                {!schoolTeachers.length&&<p className="empty-state">Create an active teacher account in User Management before assigning teachers.</p>}
-              </div>{academicNotice&&<p className="notice" role="status">{academicNotice}</p>}
+              <div className="admin-panel"><h2 className="academic-title">Assign class teacher</h2><p className="panel-subtext">Choose one teacher for a class. That teacher enters scores for every subject using the handwritten marks from subject teachers.</p>
+                <form className="stacked-admin-form" onSubmit={assignTeacherToClass}><label>Class teacher<select value={assignmentForm.teacher_id} onChange={e=>setAssignmentForm({...assignmentForm,teacher_id:e.target.value})} required><option value="">Select teacher</option>{schoolTeachers.map(x=><option key={x.id} value={x.id}>{x.full_name||x.email}</option>)}</select></label>
+                  <label>Assigned class<select value={assignmentForm.class_id} onChange={e=>setAssignmentForm({...assignmentForm,class_id:e.target.value})} required><option value="">Select class</option>{schoolClasses.map(x=><option key={x.id} value={x.id}>{x.name}</option>)}</select></label>
+                  <p className="admin-role-note">The assigned teacher can prepare report cards and enter all subjects for this class. Subject teachers do not need portal accounts.</p>
+                  <button className="submit-button" type="submit" disabled={academicBusy||!schoolTeachers.length||!schoolClasses.length}>Assign class teacher</button></form>
+                {!schoolTeachers.length&&<p className="empty-state">Create an active teacher account in User Management before assigning a class teacher.</p>}
+              </div></div>{academicNotice&&<p className="notice" role="status">{academicNotice}</p>}
             </div> : section === 'users' ? <div className="admin-panel">
               <div className="panel-heading"><div><h2>Create account</h2><p>Add a student or teacher to BIRMENK Schools.</p></div><button className="refresh-button" onClick={loadUsers} disabled={usersLoading}><RefreshCw size={16} /> Refresh</button></div>
               <form className="admin-form" onSubmit={createSchoolUser}>
