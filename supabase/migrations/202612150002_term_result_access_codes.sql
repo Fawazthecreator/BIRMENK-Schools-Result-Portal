@@ -95,7 +95,7 @@ begin
       and p.is_active = true
     order by p.full_name, p.id
   loop
-    new_code := upper(encode(public.gen_random_bytes(8), 'hex'));
+    new_code := upper(encode(extensions.gen_random_bytes(8), 'hex'));
 
     insert into public.student_term_result_codes
       (student_id, term_id, code_hash, generated_by, generated_at)
@@ -103,7 +103,7 @@ begin
       (
         enrolled_student.id,
         target_term_id,
-        public.digest(convert_to(new_code, 'UTF8'), 'sha256'),
+        extensions.digest(convert_to(new_code, 'UTF8'), 'sha256'),
         auth.uid(),
         now()
       )
@@ -157,7 +157,7 @@ begin
     and c.term_id = target_term_id;
 
   if stored_hash is null
-     or stored_hash <> public.digest(convert_to(upper(trim(submitted_code)), 'UTF8'), 'sha256') then
+     or stored_hash <> extensions.digest(convert_to(upper(trim(submitted_code)), 'UTF8'), 'sha256') then
     raise exception 'Invalid result access code';
   end if;
 
