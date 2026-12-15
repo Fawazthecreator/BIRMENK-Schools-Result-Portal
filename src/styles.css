@@ -183,3 +183,9 @@ button { cursor: pointer; }
 .academic-group .empty-state { margin:10px 0 0; }
 .academic-management .stacked-admin-form input,
 .academic-management .stacked-admin-form select { width:100%; min-height:44px; border:1px solid #dce3e8; border-radius:9px; padding:0 12px; color:#1b2b3c; background:#fff; font:inherit; font-size:13px; }
+
+
+.subject-selection-list { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:9px; max-height:320px; overflow:auto; padding:12px; border:1px solid #e3ebe5; border-radius:10px; background:#fbfdfb; }
+.subject-selection-item { display:flex !important; grid-template-columns:none !important; align-items:center; gap:9px !important; min-height:34px; padding:6px 8px; border-radius:7px; color:#34495b !important; background:#fff; font-size:12px !important; font-weight:600 !important; }
+.subject-selection-item input { width:16px !important; min-height:16px !important; accent-color:#187347; }
+@media(max-width:480px) { .subject-selection-list { grid-template-columns:1fr; } }
