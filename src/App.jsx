@@ -40,6 +40,13 @@ export default function App() {
   const schoolSections = [{ value: 'primary', label: 'Primary' }, { value: 'junior', label: 'Junior Secondary' }, { value: 'senior', label: 'Senior Secondary' }];
   const seniorDepartments = [{ value: 'science', label: 'Science' }, { value: 'arts', label: 'Arts' }, { value: 'commercial', label: 'Commercial' }];
   const [assignmentForm, setAssignmentForm] = useState({ teacher_id: '', class_id: '', subject_id: '' });
+  const [teacherRoster, setTeacherRoster] = useState([]);
+  const [teacherStudentId, setTeacherStudentId] = useState('');
+  const [teacherSubjectOptions, setTeacherSubjectOptions] = useState([]);
+  const [teacherSelectedSubjects, setTeacherSelectedSubjects] = useState([]);
+  const [teacherDepartment, setTeacherDepartment] = useState('');
+  const [teacherWorkspaceBusy, setTeacherWorkspaceBusy] = useState(false);
+  const [teacherWorkspaceNotice, setTeacherWorkspaceNotice] = useState('');
 
 
   async function loadProfile(user) {
@@ -114,6 +121,86 @@ export default function App() {
 
   useEffect(() => {
     if (profile?.role === 'admin' && section === 'users') loadUsers();
+  }, [profile?.id, section]);
+
+  async function loadTeacherWorkspace(preferredId = '') {
+    if (!supabase) return;
+    setTeacherWorkspaceBusy(true);
+    setTeacherWorkspaceNotice('');
+    try {
+      const { data: roster, error: rosterError } = await supabase.rpc('teacher_get_class_roster');
+      if (rosterError) throw rosterError;
+      setTeacherRoster(roster || []);
+      const chosen = (roster || []).find(x => x.enrollment_id === (preferredId || teacherStudentId)) || (roster || [])[0];
+      if (!chosen) {
+        setTeacherStudentId('');
+        setTeacherSubjectOptions([]);
+        setTeacherSelectedSubjects([]);
+        setTeacherDepartment('');
+        setTeacherWorkspaceNotice('No students are enrolled in your assigned class yet. Ask the administrator to place students in your class roster.');
+        return;
+      }
+      setTeacherStudentId(chosen.enrollment_id);
+      setTeacherDepartment(chosen.department || '');
+      const { data: subjects, error: subjectError } = await supabase.from('subjects')
+        .select('id,name,school_section').eq('school_section', chosen.school_section).order('name');
+      if (subjectError) throw subjectError;
+      setTeacherSubjectOptions(subjects || []);
+      if (chosen.school_section === 'senior') {
+        const { data: selected, error: selectedError } = await supabase.rpc('teacher_get_student_subjects', { target_enrollment_id: chosen.enrollment_id });
+        if (selectedError) throw selectedError;
+        setTeacherSelectedSubjects((selected || []).map(x => x.subject_id));
+      } else {
+        setTeacherSelectedSubjects((subjects || []).map(x => x.id));
+      }
+    } catch (error) {
+      setTeacherWorkspaceNotice(error?.message || 'Could not load your assigned class.');
+    } finally {
+      setTeacherWorkspaceBusy(false);
+    }
+  }
+
+  async function saveTeacherStudentSubjects() {
+    if (!teacherStudentId) return;
+    setTeacherWorkspaceBusy(true);
+    setTeacherWorkspaceNotice('');
+    try {
+      const { error } = await supabase.rpc('teacher_set_student_subjects', {
+        target_enrollment_id: teacherStudentId,
+        target_subject_ids: teacherSelectedSubjects
+      });
+      if (error) throw error;
+      setTeacherWorkspaceNotice("This student's subject combination has been saved.");
+      await loadTeacherWorkspace(teacherStudentId);
+    } catch (error) {
+      setTeacherWorkspaceNotice(error?.message || "Could not save this student's subjects.");
+    } finally {
+      setTeacherWorkspaceBusy(false);
+    }
+  }
+
+  async function saveTeacherStudentDepartment(nextDepartment) {
+    if (!teacherStudentId) return;
+    setTeacherDepartment(nextDepartment);
+    setTeacherWorkspaceBusy(true);
+    setTeacherWorkspaceNotice('');
+    try {
+      const { error } = await supabase.rpc('teacher_set_student_department', {
+        target_enrollment_id: teacherStudentId,
+        target_department: nextDepartment
+      });
+      if (error) throw error;
+      setTeacherRoster(rows => rows.map(row => row.enrollment_id === teacherStudentId ? { ...row, department: nextDepartment } : row));
+      setTeacherWorkspaceNotice('Department saved. Select the exact subjects this student offers below.');
+    } catch (error) {
+      setTeacherWorkspaceNotice(error?.message || "Could not save this student's department.");
+    } finally {
+      setTeacherWorkspaceBusy(false);
+    }
+  }
+
+  useEffect(() => {
+    if (profile?.role === 'teacher' && (section === 'subjects' || section === 'results')) loadTeacherWorkspace();
   }, [profile?.id, section]);
 
   async function loadAcademicData() {
