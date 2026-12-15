@@ -56,6 +56,16 @@ export default function App() {
   const [selectedEnrollmentStudents, setSelectedEnrollmentStudents] = useState([]);
   const [enrollmentNotice, setEnrollmentNotice] = useState('');
   const [enrollmentBusy, setEnrollmentBusy] = useState(false);
+  const [resultSessions, setResultSessions] = useState([]);
+  const [resultTerms, setResultTerms] = useState([]);
+  const [resultClasses, setResultClasses] = useState([]);
+  const [resultSessionId, setResultSessionId] = useState('');
+  const [resultTermId, setResultTermId] = useState('');
+  const [resultClassId, setResultClassId] = useState('');
+  const [adminReportRows, setAdminReportRows] = useState([]);
+  const [adminResultsBusy, setAdminResultsBusy] = useState(false);
+  const [adminResultsNotice, setAdminResultsNotice] = useState('');
+  const [reportSavingId, setReportSavingId] = useState('');
 
 
   async function loadProfile(user) {
@@ -308,6 +318,135 @@ export default function App() {
     } catch(error) { setEnrollmentNotice(error.message || 'Could not complete bulk enrolment.'); }
     finally { setEnrollmentBusy(false); }
   }
+
+  async function loadAdminResultOptions() {
+    if (!supabase) return;
+    setAdminResultsBusy(true); setAdminResultsNotice('');
+    try {
+      const [sessions, terms, classes] = await Promise.all([
+        supabase.from('academic_sessions').select('id,name,is_current').order('created_at', { ascending: false }),
+        supabase.from('terms').select('id,name,session_id,is_current').order('name'),
+        supabase.from('classes').select('id,name,school_section').order('school_section').order('name')
+      ]);
+      const failed = [sessions, terms, classes].find(x => x.error);
+      if (failed) throw failed.error;
+      setResultSessions(sessions.data || []); setResultTerms(terms.data || []); setResultClasses(classes.data || []);
+      const currentSession = (sessions.data || []).find(x => x.is_current) || (sessions.data || [])[0];
+      const sessionId = resultSessionId || currentSession?.id || '';
+      const termsForSession = (terms.data || []).filter(x => x.session_id === sessionId);
+      setResultSessionId(sessionId);
+      setResultTermId(termsForSession.find(x => x.is_current)?.id || termsForSession[0]?.id || '');
+      setResultClassId(v => v || (classes.data || [])[0]?.id || '');
+    } catch (error) { setAdminResultsNotice(error?.message || 'Could not load result-management options.'); }
+    finally { setAdminResultsBusy(false); }
+  }
+
+  async function loadAdminResults() {
+    if (!supabase || !resultSessionId || !resultTermId || !resultClassId) { setAdminReportRows([]); return; }
+    setAdminResultsBusy(true); setAdminResultsNotice('');
+    try {
+      const { data: enrollments, error: enrollmentError } = await supabase.from('student_enrollments')
+        .select('id,student_id,class_id,session_id').eq('session_id', resultSessionId).eq('class_id', resultClassId);
+      if (enrollmentError) throw enrollmentError;
+      const enrollmentList = enrollments || [];
+      if (!enrollmentList.length) { setAdminReportRows([]); return; }
+      const enrollmentIds = enrollmentList.map(x => x.id);
+      const studentIds = [...new Set(enrollmentList.map(x => x.student_id))];
+      const [students, subjects, selectedSubjects, results, reports] = await Promise.all([
+        supabase.from('profiles').select('id,full_name,admission_number').in('id', studentIds),
+        supabase.from('subjects').select('id,name,school_section').order('name'),
+        supabase.from('enrollment_subjects').select('enrollment_id,subject_id').in('enrollment_id', enrollmentIds),
+        supabase.from('results').select('id,enrollment_id,subject_id,ca_score,exam_score,total_score,teacher_comment,status,published_at').eq('term_id', resultTermId).in('enrollment_id', enrollmentIds),
+        supabase.from('student_term_reports').select('id,enrollment_id,term_id,principal_remark,status,published_at').eq('term_id', resultTermId).in('enrollment_id', enrollmentIds)
+      ]);
+      const failed = [students, subjects, selectedSubjects, results, reports].find(x => x.error);
+      if (failed) throw failed.error;
+      const studentMap = new Map((students.data || []).map(x => [x.id, x]));
+      const subjectMap = new Map((subjects.data || []).map(x => [x.id, x]));
+      const resultMap = new Map((results.data || []).map(x => [x.enrollment_id + ':' + x.subject_id, x]));
+      const reportMap = new Map((reports.data || []).map(x => [x.enrollment_id, x]));
+      const selectedMap = new Map();
+      (selectedSubjects.data || []).forEach(x => {
+        if (!selectedMap.has(x.enrollment_id)) selectedMap.set(x.enrollment_id, []);
+        selectedMap.get(x.enrollment_id).push(x.subject_id);
+      });
+      const chosenClass = resultClasses.find(x => x.id === resultClassId);
+      const sectionSubjects = (subjects.data || []).filter(x => x.school_section === chosenClass?.school_section);
+      setAdminReportRows(enrollmentList.map(enrollment => {
+        const student = studentMap.get(enrollment.student_id) || {};
+        const applicable = chosenClass?.school_section === 'senior'
+          ? (selectedMap.get(enrollment.id) || []).map(id => subjectMap.get(id)).filter(Boolean)
+          : sectionSubjects;
+        const report = reportMap.get(enrollment.id);
+        return {
+          enrollmentId: enrollment.id, studentName: student.full_name || 'Student',
+          admissionNumber: student.admission_number || '', reportStatus: report?.status || 'draft',
+          principalRemark: report?.principal_remark || '',
+          subjects: applicable.map(subject => {
+            const saved = resultMap.get(enrollment.id + ':' + subject.id);
+            return { subjectId: subject.id, subjectName: subject.name, ca: saved?.ca_score ?? '',
+              exam: saved?.exam_score ?? '', status: saved?.status || 'draft' };
+          })
+        };
+      }).sort((a,b) => a.studentName.localeCompare(b.studentName)));
+    } catch (error) { setAdminResultsNotice(error?.message || 'Could not load this class result list.'); }
+    finally { setAdminResultsBusy(false); }
+  }
+
+  useEffect(() => {
+    if (profile?.role === 'admin' && section === 'results') loadAdminResultOptions();
+  }, [profile?.id, section]);
+
+  useEffect(() => {
+    if (profile?.role === 'admin' && section === 'results' && resultSessionId && resultTermId && resultClassId) loadAdminResults();
+  }, [profile?.id, section, resultSessionId, resultTermId, resultClassId, resultClasses.length]);
+
+  function updateAdminScore(enrollmentId, subjectId, field, value) {
+    setAdminReportRows(rows => rows.map(row => row.enrollmentId !== enrollmentId ? row : ({
+      ...row, subjects: row.subjects.map(subject => subject.subjectId !== subjectId ? subject : { ...subject, [field]: value })
+    })));
+  }
+
+  async function saveAdminStudentReport(row) {
+    setReportSavingId(row.enrollmentId); setAdminResultsNotice('');
+    try {
+      const scoreRows = row.subjects.map(subject => {
+        const ca = subject.ca === '' ? null : Number(subject.ca);
+        const exam = subject.exam === '' ? null : Number(subject.exam);
+        if (ca !== null && (!Number.isFinite(ca) || ca < 0 || ca > 40)) throw new Error('CA scores must be between 0 and 40.');
+        if (exam !== null && (!Number.isFinite(exam) || exam < 0 || exam > 60)) throw new Error('Exam scores must be between 0 and 60.');
+        return { enrollment_id: row.enrollmentId, subject_id: subject.subjectId, term_id: resultTermId,
+          ca_score: ca, exam_score: exam, entered_by: profile.id, status: subject.status || 'draft' };
+      });
+      if (scoreRows.length) {
+        const { error } = await supabase.from('results').upsert(scoreRows, { onConflict: 'enrollment_id,subject_id,term_id' });
+        if (error) throw error;
+      }
+      const { error: remarkError } = await supabase.from('student_term_reports').upsert({
+        enrollment_id: row.enrollmentId, term_id: resultTermId, principal_remark: row.principalRemark || '',
+        status: row.reportStatus || 'draft', updated_by: profile.id, updated_at: new Date().toISOString()
+      }, { onConflict: 'enrollment_id,term_id' });
+      if (remarkError) throw remarkError;
+      setAdminResultsNotice("Saved marks and Principal's Remark for " + row.studentName + ".");
+      await loadAdminResults();
+    } catch (error) { setAdminResultsNotice(error?.message || 'Could not save this report.'); }
+    finally { setReportSavingId(''); }
+  }
+
+  async function publishAdminStudentReport(row) {
+    if (!window.confirm('Publish the completed report for ' + row.studentName + '?')) return;
+    setReportSavingId(row.enrollmentId); setAdminResultsNotice('');
+    try {
+      const { error } = await supabase.rpc('admin_publish_student_term_report', {
+        target_enrollment_id: row.enrollmentId, target_term_id: resultTermId
+      });
+      if (error) throw error;
+      setAdminResultsNotice('Report published for ' + row.studentName + '.');
+      await loadAdminResults();
+    } catch (error) { setAdminResultsNotice(error?.message || 'Could not publish this report.'); }
+    finally { setReportSavingId(''); }
+  }
+
   async function addSchoolClass(e) {
     e?.preventDefault?.();
     const name = newClassName.trim();
@@ -553,7 +692,37 @@ export default function App() {
             <h1>{activeSection?.title || (section === 'subjects' ? (isAdmin ? 'My subjects' : 'My assigned class') : (isAdmin ? 'My results' : 'Prepare report cards'))}</h1>
             <p className="portal-intro">{activeSection?.description || 'This section is being connected to your school records.'}</p>
 
-            {section === 'enrolments' ? <div className="academic-management">
+            {section === 'results' && isAdmin ? <div className="academic-management">
+              <div className="admin-panel">
+                <div className="panel-heading"><div><h2>Review class results</h2><p>Check score entry, correct marks and add the Principal's Remark before publishing.</p></div><button className="refresh-button" type="button" onClick={loadAdminResults} disabled={adminResultsBusy}><RefreshCw size={16}/> Refresh</button></div>
+                <div className="stacked-admin-form">
+                  <label>Academic session<select value={resultSessionId} onChange={e=>{const id=e.target.value;setResultSessionId(id);const next=resultTerms.filter(t=>t.session_id===id);setResultTermId(next.find(t=>t.is_current)?.id||next[0]?.id||'');}}><option value="">Select session</option>{resultSessions.map(x=><option key={x.id} value={x.id}>{x.name}</option>)}</select></label>
+                  <label>Term<select value={resultTermId} onChange={e=>setResultTermId(e.target.value)}><option value="">Select term</option>{resultTerms.filter(x=>x.session_id===resultSessionId).map(x=><option key={x.id} value={x.id}>{x.name}</option>)}</select></label>
+                  <label>Class<select value={resultClassId} onChange={e=>setResultClassId(e.target.value)}><option value="">Select class</option>{resultClasses.map(x=><option key={x.id} value={x.id}>{x.name}</option>)}</select></label>
+                </div>
+                {adminResultsBusy && <p className="empty-state">Loading class results…</p>}
+                {!adminResultsBusy && adminReportRows.length > 0 && <div className="academic-group"><h3>Class progress</h3><p className="panel-subtext">{adminReportRows.filter(row=>row.subjects.length>0&&row.subjects.every(x=>x.ca!==''&&x.exam!=='')).length} of {adminReportRows.length} student reports have all required scores entered.</p></div>}
+                {!adminResultsBusy && adminReportRows.map(row=>{
+                  const complete = row.subjects.length > 0 && row.subjects.every(x=>x.ca!==''&&x.exam!=='');
+                  return <article className="admin-panel" key={row.enrollmentId}>
+                    <div className="panel-heading"><div><h2>{row.studentName}</h2><p>{row.admissionNumber || 'No admission number'} · {row.subjects.length} applicable subjects</p></div><span className="role-chip">{row.reportStatus==='published'?'Published':complete?'Scores complete':'In progress'}</span></div>
+                    {!row.subjects.length ? <p className="empty-state">No subjects are assigned to this student yet. Check the student's subject selection.</p> :
+                      <div className="subject-admin-list">{row.subjects.map(subject=><div className="subject-admin-row" key={subject.subjectId}>
+                        <div className="subject-admin-name"><strong>{subject.subjectName}</strong><span>{subject.status==='published'?'Published':'Draft'}</span></div>
+                        <div className="admin-form">
+                          <label>CA (0–40)<input type="number" min="0" max="40" step="0.5" value={subject.ca} onChange={e=>updateAdminScore(row.enrollmentId,subject.subjectId,'ca',e.target.value)} /></label>
+                          <label>Exam (0–60)<input type="number" min="0" max="60" step="0.5" value={subject.exam} onChange={e=>updateAdminScore(row.enrollmentId,subject.subjectId,'exam',e.target.value)} /></label>
+                          <label>Total<input value={subject.ca!==''&&subject.exam!==''?Number(subject.ca)+Number(subject.exam):'Pending'} readOnly /></label>
+                        </div>
+                      </div>)}</div>}
+                    <label className="stacked-admin-form">Principal's Remark<textarea rows="3" value={row.principalRemark} onChange={e=>setAdminReportRows(rows=>rows.map(item=>item.enrollmentId===row.enrollmentId?{...item,principalRemark:e.target.value}:item))} placeholder="Enter the principal's remark for this student" /></label>
+                    <div className="panel-heading"><button className="submit-button" type="button" disabled={reportSavingId===row.enrollmentId} onClick={()=>saveAdminStudentReport(row)}>{reportSavingId===row.enrollmentId?'Saving…':'Save marks & remark'}</button><button className="refresh-button" type="button" disabled={!complete||reportSavingId===row.enrollmentId||row.reportStatus==='published'} onClick={()=>publishAdminStudentReport(row)}>Publish report</button></div>
+                  </article>;
+                })}
+                {!adminResultsBusy && resultSessionId && resultTermId && resultClassId && !adminReportRows.length && <p className="empty-state">No students are enrolled in this class for the selected academic session.</p>}
+                {adminResultsNotice && <p className="notice" role="status">{adminResultsNotice}</p>}
+              </div>
+            </div> : section === 'enrolments' ? <div className="academic-management">
               <div className="admin-panel"><div className="panel-heading"><div><h2>Academic sessions</h2><p>Create the school year and mark the active session.</p></div><button className="refresh-button" type="button" onClick={loadEnrollmentData} disabled={enrollmentBusy}><RefreshCw size={16}/> Refresh</button></div>
                 <form className="stacked-admin-form" onSubmit={createAcademicSession}><label>Session name<input value={sessionForm.name} onChange={e=>setSessionForm(v=>({...v,name:e.target.value}))} placeholder="e.g. 2026/2027" required /></label><label className="check-line"><input type="checkbox" checked={sessionForm.is_current} onChange={e=>setSessionForm(v=>({...v,is_current:e.target.checked}))}/> Set as current session</label><button className="submit-button" type="submit" disabled={enrollmentBusy}>Create session</button></form>
                 <div className="simple-chip-list">{academicSessions.map(x=><span className="simple-chip" key={x.id}>{x.name}{x.is_current?' · Current':''}</span>)}{!academicSessions.length&&<p className="empty-state">No academic sessions yet.</p>}</div>
