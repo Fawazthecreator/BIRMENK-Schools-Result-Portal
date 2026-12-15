@@ -228,3 +228,21 @@ button { cursor: pointer; }
   flex: 0 0 auto;
   accent-color: var(--green, #16834a);
 }
+
+
+/* Click-through class result roster and single-student score form */
+.results-roster-table { width:100%; overflow-x:auto; margin:16px 0; border:1px solid #e3eae5; border-radius:11px; background:#fff; }
+.results-roster-table table { width:100%; min-width:560px; border-collapse:collapse; text-align:left; }
+.results-roster-table th,.results-roster-table td { padding:12px 13px; border-bottom:1px solid #edf1ee; color:#405365; font-size:12px; white-space:nowrap; }
+.results-roster-table th { background:#f7faf8; color:#536577; font-weight:700; }
+.results-roster-table tbody tr { cursor:pointer; }
+.results-roster-table tbody tr:hover,.results-roster-table tbody tr.selected-result-row { background:#f1f8f3; }
+.results-roster-table tbody tr:last-child td { border-bottom:0; }
+.student-row-link { padding:0; border:0; background:transparent; color:#176b43; font:700 12px Manrope,sans-serif; text-align:left; cursor:pointer; }
+.result-detail-panel { margin-top:18px; }
+.result-detail-panel .stacked-admin-form { display:grid; gap:12px; margin:15px 0; }
+.result-detail-panel .submit-button { width:100%; }
+@media(max-width:600px) {
+  .results-roster-table table { min-width:520px; }
+  .results-roster-table th,.results-roster-table td { padding:11px 10px; }
+}
