@@ -25,6 +25,7 @@ export default function App() {
   const [userForm, setUserForm] = useState({ full_name: '', email: '', password: '', role: 'student', admission_number: '', staff_number: '' });
   const [userNotice, setUserNotice] = useState('');
   const [userBusy, setUserBusy] = useState(false);
+  const [userCategory, setUserCategory] = useState('active-students');
 
   async function loadProfile(user) {
     if (!supabase || !user) { setProfile(null); return; }
@@ -257,13 +258,22 @@ export default function App() {
                 <label>Full name<input value={userForm.full_name} onChange={e => setUserForm({...userForm, full_name:e.target.value})} required placeholder="Enter full name" /></label>
                 <label>Email address<input type="email" value={userForm.email} onChange={e => setUserForm({...userForm, email:e.target.value})} required placeholder="name@example.com" /></label>
                 <label>Temporary password<input type="password" minLength={8} value={userForm.password} onChange={e => setUserForm({...userForm, password:e.target.value})} required placeholder="At least 8 characters" /></label>
-                <label>Account type<select value={userForm.role} onChange={e => setUserForm({...userForm, role:e.target.value})}><option value="student">Student</option><option value="teacher">Teacher</option></select></label>
-                {userForm.role === 'student' ? <label>Admission number<input value={userForm.admission_number} onChange={e => setUserForm({...userForm, admission_number:e.target.value})} placeholder="Optional" /></label> : <label>Staff number<input value={userForm.staff_number} onChange={e => setUserForm({...userForm, staff_number:e.target.value})} placeholder="Optional" /></label>}
+                <label>Account type<select value={userForm.role} onChange={e => setUserForm({...userForm, role:e.target.value})}><option value="student">Student</option><option value="teacher">Teacher</option><option value="admin">Administrator</option></select></label>
+                {userForm.role === 'student' ? <label>Admission number<input value={userForm.admission_number} onChange={e => setUserForm({...userForm, admission_number:e.target.value})} placeholder="Optional" /></label> : userForm.role === 'teacher' ? <label>Staff number<input value={userForm.staff_number} onChange={e => setUserForm({...userForm, staff_number:e.target.value})} placeholder="Optional" /></label> : <p className="admin-role-note">Administrator accounts can manage the entire school portal.</p>}
                 <button className="submit-button" type="submit" disabled={userBusy}>{userBusy ? 'Creating account…' : 'Create account'} <UserPlus size={17} /></button>
               </form>
               {userNotice && <p className="notice" role="status">{userNotice}</p>}
-              <div className="user-list-heading"><h2>School accounts</h2><span>{users.length} shown</span></div>
-              {usersLoading ? <p className="empty-state">Loading accounts…</p> : users.length ? <div className="user-list">{users.map(user => <article className="user-row" key={user.id}><div><strong>{user.full_name || 'Name not set'}</strong><span>{user.email || 'No email'}{user.admission_number ? ` · ${user.admission_number}` : ''}{user.staff_number ? ` · ${user.staff_number}` : ''}</span></div><span className="role-chip">{user.role}</span><span className="role-chip">{user.is_active === false ? 'Inactive' : 'Active'}</span>{user.role !== 'admin' && (user.is_active === false ? <button className="refresh-button" type="button" disabled={userBusy} onClick={() => reactivateSchoolUser(user)}>Reactivate</button> : <button className="refresh-button" type="button" disabled={userBusy} onClick={() => deactivateSchoolUser(user)}><UserX size={15} /> Remove</button>)}</article>)}</div> : <p className="empty-state">No school accounts found yet.</p>}
+              <div className="user-list-heading"><h2>Manage accounts</h2><span>{users.length} total</span></div>
+              <div className="user-category-tabs">
+                {[
+                  ['active-students','Active students'],['inactive-students','Inactive students'],
+                  ['active-teachers','Active teachers'],['inactive-teachers','Inactive teachers'],['admins','Administrators']
+                ].map(([id,label]) => <button type="button" key={id} className={userCategory === id ? 'user-category-tab selected' : 'user-category-tab'} onClick={() => setUserCategory(id)}>{label}<span>{users.filter(u => id === 'admins' ? u.role === 'admin' : u.role === (id.includes('students') ? 'student' : 'teacher') && (u.is_active !== false) === id.startsWith('active')).length}</span></button>)}
+              </div>
+              {usersLoading ? <p className="empty-state">Loading accounts…</p> : (() => {
+                const shownUsers = users.filter(u => userCategory === 'admins' ? u.role === 'admin' : u.role === (userCategory.includes('students') ? 'student' : 'teacher') && (u.is_active !== false) === userCategory.startsWith('active'));
+                return shownUsers.length ? <div className="user-list">{shownUsers.map(user => <article className="user-row" key={user.id}><div><strong>{user.full_name || 'Name not set'}</strong><span>{user.email || 'No email'}{user.admission_number ? ` · ${user.admission_number}` : ''}{user.staff_number ? ` · ${user.staff_number}` : ''}</span></div>{user.role === 'admin' ? <span className="role-chip">Administrator</span> : user.is_active === false ? <button className="refresh-button" type="button" disabled={userBusy} onClick={() => reactivateSchoolUser(user)}>Reactivate</button> : <button className="refresh-button" type="button" disabled={userBusy} onClick={() => deactivateSchoolUser(user)}><UserX size={15} /> Deactivate</button>}</article>)}</div> : <p className="empty-state">No accounts in this section yet.</p>;
+              })()}
             </div> : <div className="admin-panel"><p className="empty-state">This section is not connected yet. The next development step will add its database actions.</p></div>}
           </>}
         </section>
