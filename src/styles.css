@@ -153,3 +153,20 @@ button { cursor: pointer; }
 .admin-role-note { grid-column:1/-1; margin:0; padding:12px; border-radius:9px; color:#526b5b; background:#eff7f1; font-size:12px; line-height:1.5; }
 .user-row .refresh-button { flex-shrink:0; }
 @media (max-width:420px) { .user-category-tabs { grid-template-columns:1fr; } .user-row { align-items:flex-start; flex-wrap:wrap; } .user-row > div { width:100%; } }
+
+/* Classes and subjects administration */
+.academic-management { display:grid; gap:16px; margin-top:28px; }
+.academic-title { margin:0; font:700 19px Manrope,sans-serif; }
+.panel-subtext { margin:6px 0 0; color:#718092; font-size:12px; line-height:1.5; }
+.inline-admin-form { display:flex; gap:9px; margin-top:18px; }
+.inline-admin-form input, .stacked-admin-form select { width:100%; min-height:44px; border:1px solid #dce3e8; border-radius:9px; padding:0 12px; color:#1b2b3c; background:#fff; font:inherit; font-size:13px; }
+.simple-chip-list { display:flex; flex-wrap:wrap; gap:8px; margin-top:15px; }
+.simple-chip { padding:8px 11px; border-radius:20px; color:#176f45; background:#eaf5ee; font-size:11px; font-weight:700; }
+.stacked-admin-form { display:grid; gap:13px; margin-top:18px; }
+.stacked-admin-form label { display:grid; gap:7px; color:#29394b; font-size:12px; font-weight:700; }
+.stacked-admin-form .submit-button { margin-top:2px; }
+.linked-subject-list { display:grid; gap:0; margin-top:16px; }
+.linked-subject-row { display:flex; justify-content:space-between; gap:12px; padding:11px 0; border-bottom:1px solid #edf1ee; font-size:12px; }
+.linked-subject-row strong { color:#203246; }
+.linked-subject-row span { color:#718092; text-align:right; }
+@media(max-width:480px) { .inline-admin-form { align-items:stretch; flex-direction:column; } .inline-admin-form .refresh-button { justify-content:center; } }
