@@ -1070,17 +1070,30 @@ export default function App() {
                       <p>Tel: 09154615928, 08166017761 · Email: birmenkschools@gmail.com</p>
                     </div>
                   </header>
-                  <div className="print-report-title"><h2>STUDENT REPORT CARD</h2><span>{studentTermOptions.find(term=>term.id===studentTermId)?.name || 'Academic Term'} · {studentEnrollment?.session_name || ''}</span></div>
+                  <div className="print-report-title"><h2>STUDENT ACADEMIC REPORT</h2><span>{studentTermOptions.find(term=>term.id===studentTermId)?.name || 'Academic Term'} · {studentEnrollment?.session_name || ''}</span></div>
+                  <div className="print-section-heading">STUDENT INFORMATION</div>
                   <div className="print-student-details">
-                    <p><strong>Student:</strong> {displayName}</p><p><strong>Admission No.:</strong> {profile.admission_number || '—'}</p>
-                    <p><strong>Class:</strong> {studentEnrollment?.class_name || '—'}</p><p><strong>Academic Session:</strong> {studentEnrollment?.session_name || '—'}</p>
+                    <p><span>Student's Name</span><strong>{displayName}</strong></p><p><span>Admission Number</span><strong>{profile.admission_number || '—'}</strong></p>
+                    <p><span>Class</span><strong>{studentEnrollment?.class_name || '—'}</strong></p><p><span>Academic Session</span><strong>{studentEnrollment?.session_name || '—'}</strong></p>
                   </div>
-                  <table className="print-results-table"><thead><tr><th>Subject</th><th>CA / 40</th><th>Exam / 60</th><th>Total / 100</th></tr></thead><tbody>
-                    {studentCaResults.map(row=>{const unlocked=studentUnlockedResults.find(x=>x.subject_id===row.subject_id);return <tr key={row.result_id}><td>{row.subject_name}</td><td>{row.ca_score ?? '—'}</td><td>{studentResultsUnlocked?(unlocked?.exam_score ?? '—'):'Locked'}</td><td>{studentResultsUnlocked?(unlocked?.total_score ?? '—'):'Locked'}</td></tr>})}
+                  <div className="print-section-heading">ACADEMIC PERFORMANCE</div>
+                  <table className="print-results-table"><thead><tr><th>SUBJECT</th><th>CA<br/>40</th><th>EXAM<br/>60</th><th>TOTAL<br/>100</th></tr></thead><tbody>
+                    {studentCaResults.map(row=>{const unlocked=studentUnlockedResults.find(x=>x.subject_id===row.subject_id);return <tr key={row.result_id}><td>{row.subject_name}</td><td>{row.ca_score ?? '—'}</td><td>{studentResultsUnlocked?(unlocked?.exam_score ?? 'Not recorded'):'Protected'}</td><td>{studentResultsUnlocked?(unlocked?.total_score ?? 'Not recorded'):'Protected'}</td></tr>})}
                   </tbody></table>
-                  <div className="print-attendance"><p><strong>Days School Opened:</strong> {studentReportCard.days_school_opened ?? '—'}</p><p><strong>Days Attended:</strong> {studentReportCard.days_attended ?? '—'}</p></div>
-                  <div className="print-assessments"><div><h3>Psychomotor Assessment</h3><ul>{Object.entries(studentReportCard.psychomotor_scores || {}).map(([name,score])=><li key={name}>{name}: <strong>{score}</strong></li>)}</ul></div><div><h3>Affective Behaviour</h3><ul>{Object.entries(studentReportCard.affective_scores || {}).map(([name,score])=><li key={name}>{name}: <strong>{score}</strong></li>)}</ul></div></div>
-                  <div className="print-remarks"><p><strong>Class Teacher:</strong> {studentReportCard.teacher_name || '—'}</p><p><strong>Class Teacher's Remark:</strong> {studentReportCard.teacher_remark || '—'}</p><p><strong>Principal's Remark:</strong> {studentReportCard.principal_remark || '—'}</p></div>
+                  {!studentResultsUnlocked && <p className="print-score-note">Exam scores and final totals are protected. Enter this term's result access code in the portal to view them.</p>}
+                  <div className="print-section-heading">ATTENDANCE</div>
+                  <div className="print-attendance"><p><span>Days School Opened</span><strong>{studentReportCard.days_school_opened ?? 'Not recorded'}</strong></p><p><span>Days Attended</span><strong>{studentReportCard.days_attended ?? 'Not recorded'}</strong></p></div>
+                  <div className="print-section-heading">PERSONAL DEVELOPMENT</div>
+                  <div className="print-assessments">
+                    <div><h3>PSYCHOMOTOR ASSESSMENT</h3><ul>{Object.entries(studentReportCard.psychomotor_scores || {}).map(([name,score])=><li key={name}>{name}: <strong>{score}</strong></li>)}</ul></div>
+                    <div><h3>AFFECTIVE BEHAVIOUR</h3><ul>{Object.entries(studentReportCard.affective_scores || {}).map(([name,score])=><li key={name}>{name}: <strong>{score}</strong></li>)}</ul></div>
+                  </div>
+                  <div className="print-section-heading">TEACHER'S AND PRINCIPAL'S COMMENTS</div>
+                  <div className="print-remarks">
+                    <p className="print-teacher-name"><span>Class Teacher</span><strong>{studentReportCard.teacher_name || '—'}</strong></p>
+                    <div><span>Class Teacher's Remark</span><p>{studentReportCard.teacher_remark || '—'}</p></div>
+                    <div><span>Principal's Remark</span><p>{studentReportCard.principal_remark || '—'}</p></div>
+                  </div>
                   <footer className="print-stamp-footer"><div className="print-stamp-area"><span>OFFICIAL SCHOOL STAMP</span></div></footer>
                 </section>}
               </div>
