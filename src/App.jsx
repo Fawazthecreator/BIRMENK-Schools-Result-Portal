@@ -43,6 +43,7 @@ export default function App() {
   const [newSubjectName, setNewSubjectName] = useState('');
   const [newSubjectSection, setNewSubjectSection] = useState('primary');
   const schoolSections = [{ value: 'creche', label: 'Crèche' }, { value: 'nursery', label: 'Nursery' }, { value: 'primary', label: 'Primary' }, { value: 'junior', label: 'Junior Secondary' }, { value: 'senior', label: 'Senior Secondary' }];
+  const academicSessionChoices = [...new Set([...Array.from({ length: 26 }, (_, i) => { const year = new Date().getFullYear() - 3 + i; return `${year}/${year + 1}`; }), ...academicSessions.map(item => item.name)])].sort((a, b) => Number(a.slice(0, 4)) - Number(b.slice(0, 4)));
   const seniorDepartments = [{ value: 'science', label: 'Science' }, { value: 'arts', label: 'Arts' }, { value: 'commercial', label: 'Commercial' }];
   const [assignmentForm, setAssignmentForm] = useState({ teacher_id: '', class_id: '', subject_id: '' });
   const [teacherRoster, setTeacherRoster] = useState([]);
@@ -554,6 +555,16 @@ export default function App() {
       if (error) throw error;
       setSessionForm({name:'',is_current:false}); setEnrollmentNotice('Academic session created.'); await loadEnrollmentData();
     } catch(error) { setEnrollmentNotice(error.message||'Could not create session.'); }
+    finally { setEnrollmentBusy(false); }
+  }
+  async function setCurrentAcademicTerm(term) {
+    setEnrollmentBusy(true); setEnrollmentNotice('');
+    try {
+      const { error } = await supabase.from('terms').update({ is_current: true }).eq('id', term.id);
+      if (error) throw error;
+      setEnrollmentNotice(`${term.name} (${academicSessions.find(x => x.id === term.session_id)?.name || 'selected session'}) is now the current term. Previous terms are locked for teacher editing.`);
+      await loadEnrollmentData();
+    } catch(error) { setEnrollmentNotice(error.message || 'Could not change the current term.'); }
     finally { setEnrollmentBusy(false); }
   }
   async function createAcademicTerm(e) {
@@ -1263,11 +1274,11 @@ export default function App() {
               </div>
             </div> : section === 'enrolments' ? <div className="academic-management">
               <div className="admin-panel"><div className="panel-heading"><div><h2>Academic sessions</h2><p>Create the school year and mark the active session.</p></div><button className="refresh-button" type="button" onClick={loadEnrollmentData} disabled={enrollmentBusy}><RefreshCw size={16}/> Refresh</button></div>
-                <form className="stacked-admin-form" onSubmit={createAcademicSession}><label>Session name<input value={sessionForm.name} onChange={e=>setSessionForm(v=>({...v,name:e.target.value}))} placeholder="e.g. 2026/2027" required /></label><label className="check-line"><input type="checkbox" checked={sessionForm.is_current} onChange={e=>setSessionForm(v=>({...v,is_current:e.target.checked}))}/> Set as current session</label><button className="submit-button" type="submit" disabled={enrollmentBusy}>Create session</button></form>
+                <form className="stacked-admin-form" onSubmit={createAcademicSession}><label>Choose academic session<select value={sessionForm.name} onChange={e=>setSessionForm(v=>({...v,name:e.target.value}))} required><option value="">Select academic year</option>{academicSessionChoices.map(year=><option key={year} value={year}>{year}</option>)}</select></label><label className="check-line"><input type="checkbox" checked={sessionForm.is_current} onChange={e=>setSessionForm(v=>({...v,is_current:e.target.checked}))}/> Set as current session</label><button className="submit-button" type="submit" disabled={enrollmentBusy}>Create session</button></form>
                 <div className="simple-chip-list">{academicSessions.map(x=><span className="simple-chip" key={x.id}>{x.name}{x.is_current?' · Current':''}</span>)}{!academicSessions.length&&<p className="empty-state">No academic sessions yet.</p>}</div>
               </div>
               <div className="admin-panel"><h2 className="academic-title">Terms</h2><p className="panel-subtext">Create the terms that belong to each academic session.</p><form className="stacked-admin-form" onSubmit={createAcademicTerm}><label>Academic session<select value={termForm.session_id} onChange={e=>setTermForm(v=>({...v,session_id:e.target.value}))} required><option value="">Select session</option>{academicSessions.map(x=><option key={x.id} value={x.id}>{x.name}</option>)}</select></label><label>Term name<select value={termForm.name} onChange={e=>setTermForm(v=>({...v,name:e.target.value}))}><option>First Term</option><option>Second Term</option><option>Third Term</option></select></label><label className="check-line"><input type="checkbox" checked={termForm.is_current} onChange={e=>setTermForm(v=>({...v,is_current:e.target.checked}))}/> Set as current term (locks previous terms for teachers)</label><button className="submit-button" type="submit" disabled={enrollmentBusy||!academicSessions.length}>Create term</button></form>
-                {academicSessions.map(session=><div className="academic-group" key={session.id}><h3>{session.name}</h3><div className="simple-chip-list">{academicTerms.filter(t=>t.session_id===session.id).map(t=><span className="simple-chip" key={t.id}>{t.name}{t.is_current?' · Current':''}</span>)}{!academicTerms.some(t=>t.session_id===session.id)&&<p className="empty-state">No terms created for this session.</p>}</div></div>)}
+                {academicSessions.map(session=><div className="academic-group" key={session.id}><h3>{session.name}</h3><div className="simple-chip-list">{academicTerms.filter(t=>t.session_id===session.id).map(t=><span className="simple-chip" key={t.id}>{t.name}{t.is_current?' · Current':''}{!t.is_current&&<button className="text-button" type="button" disabled={enrollmentBusy} onClick={()=>setCurrentAcademicTerm(t)}>Set as current</button>}</span>)}{!academicTerms.some(t=>t.session_id===session.id)&&<p className="empty-state">No terms created for this session.</p>}</div></div>)}
               </div>
               <div className="admin-panel"><h2 className="academic-title">Bulk enrol students into a class</h2><p className="panel-subtext">Select several students and place them in a class for the chosen academic session. Students already enrolled in that session are skipped to prevent duplicates. For repeaters, select their account and choose the class they will repeat in the new academic session.</p>
                 <form className="stacked-admin-form" onSubmit={enrolStudentsInBulk}>
