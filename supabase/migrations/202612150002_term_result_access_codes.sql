@@ -44,7 +44,7 @@ security definer
 set search_path = ''
 as $$
 begin
-  if auth.uid() is null or public.current_user_role() <> 'student'::public.user_role then
+  if auth.uid() is null or public.current_user_role() is distinct from 'student'::public.user_role then
     raise exception 'Student access required';
   end if;
 
