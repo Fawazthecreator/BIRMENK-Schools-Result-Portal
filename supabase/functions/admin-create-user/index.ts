@@ -59,7 +59,7 @@ Deno.serve(async (req) => {
     const admissionNumber = body.admission_number ? String(body.admission_number).trim() : null;
     const staffNumber = body.staff_number ? String(body.staff_number).trim() : null;
 
-    if (!fullName || !email || !password || !["student", "teacher"].includes(role)) {
+    if (!fullName || !email || !password || !["student", "teacher", "admin"].includes(role)) {
       return reply({ error: "Enter a name, email, password and valid account type." }, 400);
     }
     if (password.length < 8) return reply({ error: "The temporary password must be at least 8 characters." }, 400);
