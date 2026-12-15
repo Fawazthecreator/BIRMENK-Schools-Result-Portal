@@ -1060,6 +1060,29 @@ export default function App() {
                   {!studentReportCard && <p className="empty-state">Your report card has not been published for this term yet. Once the school publishes it, your attendance, assessments and teachers’ remarks will appear here.</p>}{studentReportCard && <div className="student-report-details"><h2>Published report card details</h2><div className="student-attendance-grid"><article><span>Days school opened</span><strong>{studentReportCard.days_school_opened ?? '—'}</strong></article><article><span>Days attended</span><strong>{studentReportCard.days_attended ?? '—'}</strong></article></div><h3>Psychomotor assessment</h3><ul>{Object.entries(studentReportCard.psychomotor_scores || {}).map(([name,score])=><li key={name}>{name}: <strong>{score}</strong></li>)}</ul><h3>Affective behaviour</h3><ul>{Object.entries(studentReportCard.affective_scores || {}).map(([name,score])=><li key={name}>{name}: <strong>{score}</strong></li>)}</ul><p><strong>Class teacher:</strong> {studentReportCard.teacher_name || '—'}</p><p><strong>Class teacher's remark:</strong> {studentReportCard.teacher_remark || '—'}</p><p><strong>Principal's remark:</strong> {studentReportCard.principal_remark || '—'}</p></div>}
                 </>}
                 {studentPortalNotice && <p className="notice" role="status">{studentPortalNotice}</p>}
+                {studentReportCard && <button className="submit-button student-print-trigger" type="button" onClick={() => window.print()}><Printer size={17}/> Print report card</button>}
+                {studentReportCard && <section className="student-print-sheet">
+                  <header className="print-school-header">
+                    <div className="print-school-crest" aria-label="BIRMENK Schools logo placeholder">BS</div>
+                    <div className="print-school-heading">
+                      <h1>BIRMENK SCHOOLS</h1>
+                      <p>{/primary|nursery|basic/i.test(studentEnrollment?.class_name || '') ? 'Funmi Precious Street, Victory Estate, Econet Bus Stop, Off Lafenwa Itele, Ota, Ogun State.' : 'Deacon Babalola Street, Victory Estate, Off Lafenwa/Itele Road, Econet Bus Stop, Ayetoro Itele, Ota, Ogun State.'}</p>
+                      <p>Tel: 09154615928, 08166017761 · Email: birmenkschools@gmail.com</p>
+                    </div>
+                  </header>
+                  <div className="print-report-title"><h2>STUDENT REPORT CARD</h2><span>{studentTermOptions.find(term=>term.id===studentTermId)?.name || 'Academic Term'} · {studentEnrollment?.session_name || ''}</span></div>
+                  <div className="print-student-details">
+                    <p><strong>Student:</strong> {displayName}</p><p><strong>Admission No.:</strong> {profile.admission_number || '—'}</p>
+                    <p><strong>Class:</strong> {studentEnrollment?.class_name || '—'}</p><p><strong>Academic Session:</strong> {studentEnrollment?.session_name || '—'}</p>
+                  </div>
+                  <table className="print-results-table"><thead><tr><th>Subject</th><th>CA / 40</th><th>Exam / 60</th><th>Total / 100</th></tr></thead><tbody>
+                    {studentCaResults.map(row=>{const unlocked=studentUnlockedResults.find(x=>x.subject_id===row.subject_id);return <tr key={row.result_id}><td>{row.subject_name}</td><td>{row.ca_score ?? '—'}</td><td>{studentResultsUnlocked?(unlocked?.exam_score ?? '—'):'Locked'}</td><td>{studentResultsUnlocked?(unlocked?.total_score ?? '—'):'Locked'}</td></tr>})}
+                  </tbody></table>
+                  <div className="print-attendance"><p><strong>Days School Opened:</strong> {studentReportCard.days_school_opened ?? '—'}</p><p><strong>Days Attended:</strong> {studentReportCard.days_attended ?? '—'}</p></div>
+                  <div className="print-assessments"><div><h3>Psychomotor Assessment</h3><ul>{Object.entries(studentReportCard.psychomotor_scores || {}).map(([name,score])=><li key={name}>{name}: <strong>{score}</strong></li>)}</ul></div><div><h3>Affective Behaviour</h3><ul>{Object.entries(studentReportCard.affective_scores || {}).map(([name,score])=><li key={name}>{name}: <strong>{score}</strong></li>)}</ul></div></div>
+                  <div className="print-remarks"><p><strong>Class Teacher:</strong> {studentReportCard.teacher_name || '—'}</p><p><strong>Class Teacher's Remark:</strong> {studentReportCard.teacher_remark || '—'}</p><p><strong>Principal's Remark:</strong> {studentReportCard.principal_remark || '—'}</p></div>
+                  <footer className="print-signatures"><div><span>Class Teacher's Signature</span></div><div><span>Principal's Signature</span></div><div className="print-stamp-area"><span>OFFICIAL SCHOOL STAMP</span></div></footer>
+                </section>}
               </div>
             </> : section === 'subjects' ? <div className="admin-panel"><h2>Subjects on published results</h2>{studentCaResults.length ? <div className="simple-chip-list">{studentCaResults.map(row=><span className="simple-chip" key={row.subject_id}>{row.subject_name}</span>)}</div> : <p className="empty-state">Subjects will appear here when results are published.</p>}</div> : <div className="admin-panel"><h2>{displayName}</h2><p>Email: {profile.email || '—'}</p><p>Admission number: {profile.admission_number || '—'}</p><p>Class: {studentEnrollment?.class_name || '—'}</p><p>Academic session: {studentEnrollment?.session_name || '—'}</p></div>}
           </> : <>
