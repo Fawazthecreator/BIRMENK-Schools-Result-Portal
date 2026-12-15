@@ -451,6 +451,44 @@ export default function App() {
     } finally { setCodesBusy(false); }
   }
 
+  function printGeneratedCodesPdf() {
+    if (!generatedCodes.length) return;
+    const selectedTerm = codeTerms.find(term => term.id === codeTermId);
+    const session = codeSessions.find(item => item.id === selectedTerm?.session_id);
+    const escapeHtml = value => String(value ?? '').replace(/[&<>"']/g, character => ({
+      '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+    }[character]));
+    const rows = generatedCodes.map((item, index) =>
+      '<tr><td>' + (index + 1) + '</td><td>' + escapeHtml(item.student_name) +
+      '</td><td>' + escapeHtml(item.access_code) + '</td></tr>'
+    ).join('');
+    const printWindow = window.open('', '_blank');
+    if (!printWindow) {
+      setCodesNotice('Your browser blocked the PDF window. Allow pop-ups for this site and try again.');
+      return;
+    }
+    printWindow.document.write(`<!doctype html><html><head><meta charset="utf-8"><title>Student Result Access Codes</title>
+      <style>
+        body{font-family:Arial,sans-serif;padding:28px;color:#172033}
+        h1{font-size:20px;margin:0 0 8px;text-align:center}
+        .meta{text-align:center;margin:0 0 22px;color:#4b5563;font-size:12px}
+        table{width:100%;border-collapse:collapse;font-size:12px}
+        th,td{border:1px solid #cbd5e1;padding:9px;text-align:left}
+        th{background:#f1f5f9}
+        td:first-child,th:first-child{width:48px;text-align:center}
+        td:last-child{font-family:monospace;font-weight:bold;letter-spacing:1px}
+        .foot{margin-top:18px;font-size:10px;color:#64748b}
+        @media print{body{padding:0}@page{size:A4;margin:16mm}}
+      </style></head><body>
+      <h1>BIRMENK SCHOOLS</h1>
+      <p class="meta">STUDENT RESULT ACCESS CODES<br>${escapeHtml(session?.name || '')} · ${escapeHtml(selectedTerm?.name || '')}</p>
+      <table><thead><tr><th>S/N</th><th>Student Name</th><th>Access Code</th></tr></thead><tbody>${rows}</tbody></table>
+      <p class="foot">Keep these codes confidential. Each code unlocks the corresponding student's published examination results for this term.</p>
+      <script>window.onload=function(){window.focus();window.print();};</script>
+      </body></html>`);
+    printWindow.document.close();
+  }
+
   function updateAdminScore(enrollmentId, subjectId, field, value) {
     setAdminReportRows(rows => rows.map(row => row.enrollmentId !== enrollmentId ? row : ({
       ...row, subjects: row.subjects.map(subject => subject.subjectId !== subjectId ? subject : { ...subject, [field]: value })
@@ -752,7 +790,7 @@ export default function App() {
                 </div>
                 <p className="panel-subtext">Each code unlocks the student’s published exam scores and total for all applicable subjects in that term. CA scores remain available without a code. The portal stores only a secure hash of each code, so previously generated plain-text codes cannot be retrieved later.</p>
                 {codesNotice && <p className="notice" role="status">{codesNotice}</p>}
-                {generatedCodes.length > 0 && <div className="academic-group"><h3>Newly generated codes ({generatedCodes.length})</h3><div className="user-list">{generatedCodes.map(item=><article className="user-row" key={item.student_id}><div><strong>{item.student_name}</strong><span>{item.admission_number || 'No admission number'}</span></div><strong className="access-code-value">{item.access_code}</strong></article>)}</div><button className="refresh-button" type="button" onClick={()=>navigator.clipboard.writeText(generatedCodes.map(x=>[x.student_name,x.admission_number||'',x.access_code].join('\\t')).join('\\n')).then(()=>setCodesNotice('All generated codes copied. Store and distribute them securely.')).catch(()=>setCodesNotice('Copy was unavailable on this browser. You can select and copy the codes manually.'))}}>Copy all codes</button></div>}
+                {generatedCodes.length > 0 && <div className="academic-group"><h3>Newly generated codes ({generatedCodes.length})</h3><div className="user-list">{generatedCodes.map(item=><article className="user-row" key={item.student_id}><div><strong>{item.student_name}</strong><span>{item.admission_number || 'No admission number'}</span></div><strong className="access-code-value">{item.access_code}</strong></article>)}</div><div className="panel-heading"><button className="refresh-button" type="button" onClick={()=>navigator.clipboard.writeText(generatedCodes.map(x=>[x.student_name,x.admission_number||'',x.access_code].join('\\t')).join('\\n')).then(()=>setCodesNotice('All generated codes copied. Store and distribute them securely.')).catch(()=>setCodesNotice('Copy was unavailable on this browser. You can select and copy the codes manually.'))}}>Copy all codes</button><button className="submit-button" type="button" onClick={printGeneratedCodesPdf}>Print / Save as PDF</button></div></div>}
               </div>
             </div> : section === 'results' && isAdmin ? <div className="academic-management">
               <div className="admin-panel">
