@@ -316,11 +316,11 @@ export default function App() {
           {section === 'home' ? <>
             <span className="portal-kicker">{isAdmin ? 'ADMINISTRATOR' : profile.role.toUpperCase()} PORTAL</span>
             <h1>Welcome, {displayName}.</h1>
-            <p className="portal-intro">{isAdmin ? 'Your school administration workspace is ready.' : 'Your BIRMENK school portal is ready.'}</p>
+            <p className="portal-intro">{isAdmin ? 'Your school administration workspace is ready.' : 'Your class-teacher workspace is ready.'}</p>
             <div className="portal-grid">
               {(isAdmin ? adminSections : [
-                { id: 'results', icon: ClipboardList, title: 'My results', description: 'View published assessment and term results.' },
-                { id: 'subjects', icon: BookOpen, title: 'My subjects', description: 'See the subjects linked to your class.' },
+                { id: 'results', icon: ClipboardList, title: 'Prepare report cards', description: 'Enter student scores and prepare term report cards for your assigned class.' },
+                { id: 'subjects', icon: BookOpen, title: 'My assigned class', description: 'View the class assigned to you and its subjects.' },
               ]).map(({ id, icon: Icon, title, description }) => (
                 <button className="portal-tile portal-tile-button" key={id} onClick={() => setSection(id)}>
                   <span className="tile-icon"><Icon size={21} /></span>
@@ -333,7 +333,7 @@ export default function App() {
           </> : <>
             <button className="back-button" onClick={() => { setSection('home'); setUserNotice(''); }}><ArrowLeft size={17} /> Back to dashboard</button>
             <span className="portal-kicker">ADMINISTRATION</span>
-            <h1>{activeSection?.title || (section === 'subjects' ? 'My subjects' : 'My results')}</h1>
+            <h1>{activeSection?.title || (section === 'subjects' ? (isAdmin ? 'My subjects' : 'My assigned class') : (isAdmin ? 'My results' : 'Prepare report cards'))}</h1>
             <p className="portal-intro">{activeSection?.description || 'This section is being connected to your school records.'}</p>
 
             {section === 'classes' ? <div className="academic-management">
@@ -353,7 +353,7 @@ export default function App() {
               <div className="admin-panel"><h2 className="academic-title">Assign teachers</h2><p className="panel-subtext">Assign an active teacher to a class and, optionally, a specific subject.</p>
                 <form className="stacked-admin-form" onSubmit={assignTeacherToClass}><label>Teacher<select value={assignmentForm.teacher_id} onChange={e=>setAssignmentForm({...assignmentForm,teacher_id:e.target.value})} required><option value="">Select teacher</option>{schoolTeachers.map(x=><option key={x.id} value={x.id}>{x.full_name||x.email}</option>)}</select></label>
                   <label>Class<select value={assignmentForm.class_id} onChange={e=>setAssignmentForm({...assignmentForm,class_id:e.target.value})} required><option value="">Select class</option>{schoolClasses.map(x=><option key={x.id} value={x.id}>{x.name}</option>)}</select></label>
-                  <label>Subject<select value={assignmentForm.subject_id} onChange={e=>setAssignmentForm({...assignmentForm,subject_id:e.target.value})}><option value="">All subjects for this class</option>{schoolSubjects.map(x=><option key={x.id} value={x.id}>{x.name}</option>)}</select></label><button className="submit-button" type="submit" disabled={academicBusy||!schoolTeachers.length||!schoolClasses.length}>Assign teacher</button></form>
+                  <label>Subject<select value={assignmentForm.subject_id} onChange={e=>setAssignmentForm({...assignmentForm,subject_id:e.target.value})}><option value="">Class teacher (all subjects)</option>{schoolSubjects.map(x=><option key={x.id} value={x.id}>{x.name}</option>)}</select></label><button className="submit-button" type="submit" disabled={academicBusy||!schoolTeachers.length||!schoolClasses.length}>Assign teacher</button></form>
                 {!schoolTeachers.length&&<p className="empty-state">Create an active teacher account in User Management before assigning teachers.</p>}
               </div>{academicNotice&&<p className="notice" role="status">{academicNotice}</p>}
             </div> : section === 'users' ? <div className="admin-panel">
