@@ -780,8 +780,7 @@ export default function App() {
             <p className="portal-intro">{isAdmin ? 'Your school administration workspace is ready.' : 'Your class-teacher workspace is ready.'}</p>
             <div className="portal-grid">
               {(isAdmin ? adminSections : [
-                { id: 'results', icon: ClipboardList, title: 'Prepare report cards', description: 'Enter student scores and prepare term report cards for your assigned class.' },
-                { id: 'subjects', icon: BookOpen, title: 'My assigned class', description: 'View the class assigned to you and its subjects.' },
+                { id: 'results', icon: ClipboardList, title: 'Prepare Report Cards', description: 'Select a student, enter subject scores and complete their term report card.' },
               ]).map(({ id, icon: Icon, title, description }) => (
                 <button className="portal-tile portal-tile-button" key={id} onClick={() => setSection(id)}>
                   <span className="tile-icon"><Icon size={21} /></span>
@@ -794,8 +793,8 @@ export default function App() {
           </> : <>
             <button className="back-button" onClick={() => { setSection('home'); setUserNotice(''); }}><ArrowLeft size={17} /> Back to dashboard</button>
             <span className="portal-kicker">ADMINISTRATION</span>
-            <h1>{activeSection?.title || (section === 'subjects' ? (isAdmin ? 'My subjects' : 'My assigned class') : (isAdmin ? 'My results' : 'Prepare report cards'))}</h1>
-            <p className="portal-intro">{activeSection?.description || 'This section is being connected to your school records.'}</p>
+            <h1>{activeSection?.title || (section === 'subjects' ? (isAdmin ? 'My subjects' : 'My assigned class') : (isAdmin ? 'My results' : 'Prepare Report Cards'))}</h1>
+            <p className="portal-intro">{activeSection?.description || (section === 'results' && !isAdmin ? 'Choose a student from your assigned class and complete their report card.' : 'This section is being connected to your school records.')}</p>
 
             {section === 'codes' && isAdmin ? <div className="academic-management">
               <div className="admin-panel">
