@@ -1281,14 +1281,14 @@ export default function App() {
                 {adminResultsNotice && <p className="notice" role="status">{adminResultsNotice}</p>}
               </div>
             </div> : section === 'enrolments' ? <div className="academic-management">
-              <details className="admin-panel collapsible-panel">
+              <details className="admin-panel collapsible-panel" name="admin-page-dropdowns">
                 <summary className="collapsible-heading"><span><strong>Academic sessions</strong><small>Create a school year and view existing sessions.</small></span><span className="accordion-indicator" aria-hidden="true">+</span></summary>
                 <div className="collapsible-content"><div className="panel-heading"><span></span><button className="refresh-button" type="button" onClick={loadEnrollmentData} disabled={enrollmentBusy}><RefreshCw size={16}/> Refresh</button></div>
                   <form className="stacked-admin-form" onSubmit={createAcademicSession}><label>Choose academic session<select value={sessionForm.name} onChange={e=>setSessionForm(v=>({...v,name:e.target.value}))} required><option value="">Select academic year</option>{academicSessionChoices.map(year=><option key={year} value={year}>{year}</option>)}</select></label><label className="check-line"><input type="checkbox" checked={sessionForm.is_current} onChange={e=>setSessionForm(v=>({...v,is_current:e.target.checked}))}/> Set as current session</label><button className="submit-button" type="submit" disabled={enrollmentBusy}>{enrollmentBusy?'Creating…':'Create session'}</button></form>
                   <div className="simple-chip-list">{academicSessions.map(x=><span className="simple-chip" key={x.id}>{x.name}{x.is_current?' · Current':''}</span>)}{!academicSessions.length&&<p className="empty-state">No academic sessions yet.</p>}</div>
                 </div>
               </details>
-              <details className="admin-panel collapsible-panel" open>
+              <details className="admin-panel collapsible-panel" name="admin-page-dropdowns" open>
                 <summary className="collapsible-heading"><span><strong>Terms</strong><small>Choose which term is currently active.</small></span><span className="accordion-indicator" aria-hidden="true">+</span></summary>
                 <div className="collapsible-content"><p className="panel-subtext">Each academic session automatically has First Term, Second Term and Third Term.</p>
                   <div className="stacked-admin-form">
@@ -1337,6 +1337,7 @@ export default function App() {
                 {classTeacherAssignments.length>0&&<div className="academic-group"><h3>Current class teachers</h3><div className="user-list">{classTeacherAssignments.map(assignment=>{const teacher=schoolTeachers.find(x=>x.id===assignment.teacher_id);const schoolClass=schoolClasses.find(x=>x.id===assignment.class_id);return <article className="user-row" key={assignment.id}><div><strong>{teacher?.full_name||'Teacher account'}</strong><span>{schoolClass?.name||'Class'}</span></div><button type="button" className="refresh-button" disabled={academicBusy} onClick={()=>unassignClassTeacher(assignment)}>Unassign</button></article>;})}</div></div>}{!schoolTeachers.length&&<p className="empty-state">Create an active teacher account in User Management before assigning a class teacher.</p>}
               </div>{academicNotice&&<p className="notice" role="status">{academicNotice}</p>}
             </div> : section === 'users' ? <div className="admin-panel">
+              <details className="collapsible-panel user-management-dropdown" name="admin-page-dropdowns" open><summary className="collapsible-heading"><span><strong>Create account</strong><small>Add a student or teacher to BIRMENK Schools.</small></span><span className="accordion-indicator" aria-hidden="true">+</span></summary><div className="collapsible-content">
               <div className="panel-heading"><div><h2>Create account</h2><p>Add a student or teacher to BIRMENK Schools.</p></div><button className="refresh-button" onClick={loadUsers} disabled={usersLoading}><RefreshCw size={16} /> Refresh</button></div>
               <form className="admin-form" onSubmit={createSchoolUser}>
                 <label>Full name<input value={userForm.full_name} onChange={e => setUserForm({...userForm, full_name:e.target.value})} required placeholder="Enter full name" /></label>
@@ -1348,6 +1349,8 @@ export default function App() {
               </form>
               {userNotice && <p className="notice" role="status">{userNotice}</p>}
               {editingStudentId && <form className="admin-panel stacked-admin-form" onSubmit={saveStudentDetails}><div className="panel-heading"><h3>Edit student details</h3><button className="refresh-button" type="button" onClick={()=>setEditingStudentId('')}>Cancel</button></div><label>Student full name<input value={studentEditForm.full_name} onChange={e=>setStudentEditForm(v=>({...v,full_name:e.target.value}))} required/></label><label>Email address<input type="email" value={studentEditForm.email} onChange={e=>setStudentEditForm(v=>({...v,email:e.target.value}))} required/></label><label>Admission number<input value={studentEditForm.admission_number} onChange={e=>setStudentEditForm(v=>({...v,admission_number:e.target.value}))}/></label><button className="submit-button" type="submit" disabled={userBusy}>{userBusy?'Saving…':'Save student details'}</button></form>}
+              </div></details>
+              <details className="collapsible-panel user-management-dropdown" name="admin-page-dropdowns"><summary className="collapsible-heading"><span><strong>Manage accounts</strong><small>View, edit, activate or deactivate school accounts ({users.length}).</small></span><span className="accordion-indicator" aria-hidden="true">+</span></summary><div className="collapsible-content">
               <div className="user-list-heading"><h2>Manage accounts</h2><span>{users.length} total</span></div>
               <div className="user-category-tabs">
                 {[
@@ -1359,6 +1362,7 @@ export default function App() {
                 const shownUsers = users.filter(u => userCategory === 'admins' ? u.role === 'admin' : u.role === (userCategory.includes('students') ? 'student' : 'teacher') && (u.is_active !== false) === userCategory.startsWith('active'));
                 return shownUsers.length ? <div className="user-list">{shownUsers.map(user => <article className="user-row" key={user.id}><div><strong>{user.full_name || 'Name not set'}</strong><span>{user.email || 'No email'}{user.admission_number ? ` · ${user.admission_number}` : ''}{user.staff_number ? ` · ${user.staff_number}` : ''}</span></div>{user.role === 'admin' ? <span className="role-chip">Administrator</span> : <div className="panel-heading">{user.role==='student'&&<button className="refresh-button" type="button" disabled={userBusy} onClick={()=>startEditStudent(user)}>Edit details</button>}{user.is_active === false ? <button className="refresh-button" type="button" disabled={userBusy} onClick={() => reactivateSchoolUser(user)}>Reactivate</button> : <button className="refresh-button" type="button" disabled={userBusy} onClick={() => deactivateSchoolUser(user)}><UserX size={15} /> Deactivate</button>}</div>}</article>)}</div> : <p className="empty-state">No accounts in this section yet.</p>;
               })()}
+              </div></details>
             </div> : section === 'subjects' && !isAdmin ? <div className="academic-management">
               <div className="admin-panel">
                 <div className="panel-heading"><div><h2>My assigned class</h2><p>Select a student to manage their subject combination.</p></div><button className="refresh-button" type="button" onClick={() => loadTeacherWorkspace()} disabled={teacherWorkspaceBusy}><RefreshCw size={16}/> Refresh</button></div>
