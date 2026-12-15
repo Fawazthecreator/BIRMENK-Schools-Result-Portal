@@ -175,3 +175,11 @@ button { cursor: pointer; }
 .subject-chip { display:inline-flex; align-items:center; gap:8px; padding:5px 7px 5px 11px; }
 .icon-danger-button { display:inline-grid; place-items:center; width:27px; height:27px; border:0; border-radius:50%; color:#a43d3d; background:#fff0f0; cursor:pointer; }
 .icon-danger-button:disabled { opacity:.45; cursor:not-allowed; }
+
+
+/* School-section master lists */
+.academic-group { margin-top:22px; padding-top:16px; border-top:1px solid #edf1ee; }
+.academic-group h3 { margin:0; color:#34495b; font:700 13px Manrope,sans-serif; }
+.academic-group .empty-state { margin:10px 0 0; }
+.academic-management .stacked-admin-form input,
+.academic-management .stacked-admin-form select { width:100%; min-height:44px; border:1px solid #dce3e8; border-radius:9px; padding:0 12px; color:#1b2b3c; background:#fff; font:inherit; font-size:13px; }
