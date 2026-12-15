@@ -212,3 +212,19 @@ button { cursor: pointer; }
 .student-summary strong { color:#203246; font-size:14px; }
 .student-summary span { color:#718092; font-size:11px; }
 .teacher-student-workspace .submit-button { width:100%; padding:0 14px; }
+
+
+/* Compact checkbox rows used by academic setup forms. */
+.check-line {
+  display: flex !important;
+  flex-direction: row;
+  align-items: center;
+  gap: 10px;
+  font-weight: 600;
+}
+.check-line input[type="checkbox"] {
+  width: 18px;
+  height: 18px;
+  flex: 0 0 auto;
+  accent-color: var(--green, #16834a);
+}
