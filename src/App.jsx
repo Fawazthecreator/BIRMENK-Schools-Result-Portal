@@ -769,17 +769,26 @@ export default function App() {
   }
 
   async function publishAdminStudentReport(row) {
-    if (!window.confirm('Publish the completed report for ' + row.studentName + '?')) return;
-    setReportSavingId(row.enrollmentId); setAdminResultsNotice('');
+    const incomplete = row.subjects.filter(subject => subject.ca === '' || subject.ca === null || subject.exam === '' || subject.exam === null);
+    if (incomplete.length) {
+      setAdminResultsNotice('Cannot publish yet. Enter both CA and exam scores for every subject. ' + incomplete.length + ' subject(s) still need scores.');
+      return;
+    }
+    if (row.reportStatus === 'published') {
+      setAdminResultsNotice('This report has already been published.');
+      return;
+    }
+    setReportSavingId(row.enrollmentId); setAdminResultsNotice('Publishing report for ' + row.studentName + '…');
     try {
       const { error } = await supabase.rpc('admin_publish_student_term_report', {
         target_enrollment_id: row.enrollmentId, target_term_id: resultTermId
       });
       if (error) throw error;
-      setAdminResultsNotice('Report published for ' + row.studentName + '.');
+      setAdminResultsNotice('Report published successfully for ' + row.studentName + '.');
       await loadAdminResults();
-    } catch (error) { setAdminResultsNotice(error?.message || 'Could not publish this report.'); }
-    finally { setReportSavingId(''); }
+    } catch (error) {
+      setAdminResultsNotice('Publishing failed: ' + (error?.message || 'Please try again.'));
+    } finally { setReportSavingId(''); }
   }
 
   async function addSchoolClass(e) {
@@ -1096,7 +1105,7 @@ export default function App() {
                     <button className="submit-button" type="button" disabled={reportSavingId===row.enrollmentId} onClick={()=>{const subjects=row.subjects.map(x=>x.subjectId===adminScoreSubjectId?{...x,ca:adminScoreForm.ca,exam:adminScoreForm.exam}:x);saveAdminStudentReport({...row,subjects});}}>Save this subject's scores</button>
                   </>}
                   <label className="stacked-admin-form">Principal's Remark<textarea rows="3" value={row.principalRemark} onChange={e=>setAdminReportRows(rows=>rows.map(item=>item.enrollmentId===row.enrollmentId?{...item,principalRemark:e.target.value}:item))} placeholder="Enter the principal's remark for this student"/></label>
-                  <div className="panel-heading"><button className="submit-button" type="button" disabled={reportSavingId===row.enrollmentId} onClick={()=>saveAdminStudentReport(row)}>Save all scores & remark</button><button className="refresh-button" type="button" disabled={!row.subjects.length||!row.subjects.every(x=>x.ca!==''&&x.exam!=='')||reportSavingId===row.enrollmentId||row.reportStatus==='published'} onClick={()=>publishAdminStudentReport(row)}>Publish report</button></div>
+                  <div className="panel-heading"><button className="submit-button" type="button" disabled={reportSavingId===row.enrollmentId} onClick={()=>saveAdminStudentReport(row)}>Save all scores & remark</button><button className="refresh-button" type="button" disabled={!row.subjects.length||reportSavingId===row.enrollmentId||row.reportStatus==='published'} onClick={()=>publishAdminStudentReport(row)}>{reportSavingId===row.enrollmentId?'Publishing…':row.reportStatus==='published'?'Published':'Publish report'}</button></div>
                 </article>})()}
                 {!adminResultsBusy && resultSessionId && resultTermId && resultClassId && !adminReportRows.length && <p className="empty-state">No students are enrolled in this class for the selected academic session.</p>}
                 {adminResultsNotice && <p className="notice" role="status">{adminResultsNotice}</p>}
