@@ -1,8 +1,14 @@
 import { useEffect, useState } from 'react';
-import { GraduationCap, Eye, EyeOff, ArrowRight, ShieldCheck, LogOut, Users, BookOpen, ClipboardList, KeyRound } from 'lucide-react';
+import { GraduationCap, Eye, EyeOff, ArrowRight, ShieldCheck, LogOut, Users, BookOpen, ClipboardList, KeyRound, ArrowLeft, UserPlus, RefreshCw } from 'lucide-react';
 import { supabase } from './lib/supabase';
 
 const roles = ['Student', 'Teacher', 'Admin'];
+const adminSections = [
+  { id: 'users', icon: Users, title: 'User management', description: 'Create and manage student and teacher accounts.' },
+  { id: 'classes', icon: BookOpen, title: 'Classes & subjects', description: 'Organise classes, subjects and teacher assignments.' },
+  { id: 'results', icon: ClipboardList, title: 'Results management', description: 'Manage assessment marks and publish term results.' },
+  { id: 'codes', icon: KeyRound, title: 'Result access codes', description: 'Generate one secure code per student for each term.' },
+];
 
 export default function App() {
   const [role, setRole] = useState('Student');
@@ -13,17 +19,18 @@ export default function App() {
   const [loading, setLoading] = useState(false);
   const [profile, setProfile] = useState(null);
   const [checkingSession, setCheckingSession] = useState(true);
+  const [section, setSection] = useState('home');
+  const [users, setUsers] = useState([]);
+  const [usersLoading, setUsersLoading] = useState(false);
+  const [userForm, setUserForm] = useState({ full_name: '', email: '', password: '', role: 'student', admission_number: '', staff_number: '' });
+  const [userNotice, setUserNotice] = useState('');
+  const [userBusy, setUserBusy] = useState(false);
 
   async function loadProfile(user) {
-    if (!supabase || !user) {
-      setProfile(null);
-      return;
-    }
-    const { data, error } = await supabase
-      .from('profiles')
+    if (!supabase || !user) { setProfile(null); return; }
+    const { data, error } = await supabase.from('profiles')
       .select('id, full_name, email, role, admission_number, staff_number')
-      .eq('id', user.id)
-      .single();
+      .eq('id', user.id).single();
     if (error) {
       setProfile(null);
       setNotice('Your account was authenticated, but its school profile could not be loaded. Contact the administrator.');
@@ -34,10 +41,7 @@ export default function App() {
   }
 
   useEffect(() => {
-    if (!supabase) {
-      setCheckingSession(false);
-      return undefined;
-    }
+    if (!supabase) { setCheckingSession(false); return undefined; }
     let active = true;
     supabase.auth.getSession().then(async ({ data }) => {
       if (active && data.session) await loadProfile(data.session.user);
@@ -45,67 +49,81 @@ export default function App() {
     });
     const { data: listener } = supabase.auth.onAuthStateChange((_event, session) => {
       if (!active) return;
-      if (session?.user) {
-        window.setTimeout(() => { if (active) loadProfile(session.user); }, 0);
-      } else {
-        setProfile(null);
-      }
+      if (session?.user) window.setTimeout(() => { if (active) loadProfile(session.user); }, 0);
+      else { setProfile(null); setSection('home'); }
     });
-    return () => {
-      active = false;
-      listener.subscription.unsubscribe();
-    };
+    return () => { active = false; listener.subscription.unsubscribe(); };
   }, []);
 
   async function handleSubmit(event) {
-    event.preventDefault();
-    setNotice('');
-    if (!supabase) {
-      setNotice('Supabase is not configured yet. Add the project URL and publishable key to the app environment before signing in.');
-      return;
-    }
+    event.preventDefault(); setNotice('');
+    if (!supabase) { setNotice('Supabase is not configured. Check the Vercel environment variables.'); return; }
     setLoading(true);
     const { data, error } = await supabase.auth.signInWithPassword({ email: email.trim(), password });
-    if (error) {
-      setNotice(error.message === 'Invalid login credentials' ? 'Email or password is incorrect.' : error.message);
-      setLoading(false);
-      return;
-    }
-    const { data: userProfile, error: profileError } = await supabase
-      .from('profiles')
-      .select('id, full_name, email, role, admission_number, staff_number')
-      .eq('id', data.user.id)
-      .single();
+    if (error) { setNotice(error.message === 'Invalid login credentials' ? 'Email or password is incorrect.' : error.message); setLoading(false); return; }
+    const { data: userProfile, error: profileError } = await supabase.from('profiles')
+      .select('id, full_name, email, role, admission_number, staff_number').eq('id', data.user.id).single();
     if (profileError || !userProfile) {
-      await supabase.auth.signOut();
-      setNotice('Your login is valid, but no school profile was found. Contact the administrator.');
-      setLoading(false);
-      return;
+      await supabase.auth.signOut(); setNotice('Your login is valid, but no school profile was found. Contact the administrator.');
+      setLoading(false); return;
     }
-    const expectedRole = role.toLowerCase();
-    if (userProfile.role !== expectedRole) {
-      await supabase.auth.signOut();
-      setNotice(`This account is not registered as ${role}. Choose the correct account type.`);
-      setLoading(false);
-      return;
+    if (userProfile.role !== role.toLowerCase()) {
+      await supabase.auth.signOut(); setNotice(`This account is not registered as ${role}. Choose the correct account type.`);
+      setLoading(false); return;
     }
-    setProfile(userProfile);
-    setPassword('');
-    setLoading(false);
+    setProfile(userProfile); setPassword(''); setLoading(false);
   }
 
   async function handleSignOut() {
     if (supabase) await supabase.auth.signOut();
-    setProfile(null);
-    setNotice('You have signed out.');
+    setProfile(null); setSection('home'); setNotice('You have signed out.');
   }
 
-  if (checkingSession) {
-    return <main className="login-page"><div className="login-card"><p>Checking your secure session…</p></div></main>;
+  async function loadUsers() {
+    if (!supabase) return;
+    setUsersLoading(true); setUserNotice('');
+    const { data, error } = await supabase.from('profiles')
+      .select('id, full_name, email, role, admission_number, staff_number, is_active, created_at')
+      .order('created_at', { ascending: false });
+    if (error) setUserNotice(error.message);
+    else setUsers(data || []);
+    setUsersLoading(false);
   }
+
+  useEffect(() => {
+    if (profile?.role === 'admin' && section === 'users') loadUsers();
+  }, [profile?.id, section]);
+
+  async function createSchoolUser(event) {
+    event.preventDefault(); setUserNotice('');
+    if (!supabase) return;
+    setUserBusy(true);
+    const { data, error } = await supabase.functions.invoke('admin-create-user', {
+      body: {
+        full_name: userForm.full_name.trim(),
+        email: userForm.email.trim(),
+        password: userForm.password,
+        role: userForm.role,
+        admission_number: userForm.role === 'student' ? userForm.admission_number.trim() : null,
+        staff_number: userForm.role === 'teacher' ? userForm.staff_number.trim() : null,
+      },
+    });
+    if (error || data?.error) {
+      setUserNotice(data?.error || error?.message || 'Could not create the account. Check that the secure admin function has been deployed.');
+    } else {
+      setUserNotice(`Account created for ${data.full_name}. Share the sign-in details with the user securely.`);
+      setUserForm({ full_name: '', email: '', password: '', role: 'student', admission_number: '', staff_number: '' });
+      await loadUsers();
+    }
+    setUserBusy(false);
+  }
+
+  if (checkingSession) return <main className="login-page"><div className="login-card"><p>Checking your secure session…</p></div></main>;
 
   if (profile) {
     const isAdmin = profile.role === 'admin';
+    const displayName = profile.full_name?.trim() || profile.email?.split('@')[0] || 'User';
+    const activeSection = adminSections.find(item => item.id === section);
     return (
       <main className="portal-page">
         <header className="portal-header">
@@ -114,28 +132,43 @@ export default function App() {
           <button className="signout-button" onClick={handleSignOut}><LogOut size={16} /> Sign out</button>
         </header>
         <section className="portal-content">
-          <span className="portal-kicker">{isAdmin ? 'ADMINISTRATOR' : profile.role.toUpperCase()} PORTAL</span>
-          <h1>Welcome, {profile.full_name || 'User'}.</h1>
-          <p className="portal-intro">{isAdmin ? 'Your school administration workspace is ready.' : 'Your BIRMENK school portal is ready.'}</p>
-          <div className="portal-grid">
-            {(isAdmin ? [
-              [Users, 'User management', 'Create and manage student and teacher accounts.'],
-              [BookOpen, 'Classes & subjects', 'Organise classes, subjects and teacher assignments.'],
-              [ClipboardList, 'Results management', 'Manage assessment marks and publish term results.'],
-              [KeyRound, 'Result access codes', 'Generate one secure code per student for each term.']
-            ] : [
-              [ClipboardList, 'My results', 'View published assessment and term results.'],
-              [BookOpen, 'My subjects', 'See the subjects linked to your class.']
-            ]).map(([Icon, title, description]) => (
-              <article className="portal-tile" key={title}>
-                <span className="tile-icon"><Icon size={21} /></span>
-                <h2>{title}</h2>
-                <p>{description}</p>
-                <span className="tile-status">Workspace setup in progress</span>
-              </article>
-            ))}
-          </div>
-          <p className="portal-note"><ShieldCheck size={16} /> Signed in securely through Supabase.</p>
+          {section === 'home' ? <>
+            <span className="portal-kicker">{isAdmin ? 'ADMINISTRATOR' : profile.role.toUpperCase()} PORTAL</span>
+            <h1>Welcome, {displayName}.</h1>
+            <p className="portal-intro">{isAdmin ? 'Your school administration workspace is ready.' : 'Your BIRMENK school portal is ready.'}</p>
+            <div className="portal-grid">
+              {(isAdmin ? adminSections : [
+                { id: 'results', icon: ClipboardList, title: 'My results', description: 'View published assessment and term results.' },
+                { id: 'subjects', icon: BookOpen, title: 'My subjects', description: 'See the subjects linked to your class.' },
+              ]).map(({ id, icon: Icon, title, description }) => (
+                <button className="portal-tile portal-tile-button" key={id} onClick={() => setSection(id)}>
+                  <span className="tile-icon"><Icon size={21} /></span>
+                  <h2>{title}</h2><p>{description}</p>
+                  <span className="tile-status">Open section <ArrowRight size={13} /></span>
+                </button>
+              ))}
+            </div>
+            <p className="portal-note"><ShieldCheck size={16} /> Signed in securely through Supabase.</p>
+          </> : <>
+            <button className="back-button" onClick={() => { setSection('home'); setUserNotice(''); }}><ArrowLeft size={17} /> Back to dashboard</button>
+            <span className="portal-kicker">ADMINISTRATION</span>
+            <h1>{activeSection?.title || (section === 'subjects' ? 'My subjects' : 'My results')}</h1>
+            <p className="portal-intro">{activeSection?.description || 'This section is being connected to your school records.'}</p>
+            {section === 'users' ? <div className="admin-panel">
+              <div className="panel-heading"><div><h2>Create account</h2><p>Add a student or teacher to BIRMENK Schools.</p></div><button className="refresh-button" onClick={loadUsers} disabled={usersLoading}><RefreshCw size={16} /> Refresh</button></div>
+              <form className="admin-form" onSubmit={createSchoolUser}>
+                <label>Full name<input value={userForm.full_name} onChange={e => setUserForm({...userForm, full_name:e.target.value})} required placeholder="Enter full name" /></label>
+                <label>Email address<input type="email" value={userForm.email} onChange={e => setUserForm({...userForm, email:e.target.value})} required placeholder="name@example.com" /></label>
+                <label>Temporary password<input type="password" minLength={8} value={userForm.password} onChange={e => setUserForm({...userForm, password:e.target.value})} required placeholder="At least 8 characters" /></label>
+                <label>Account type<select value={userForm.role} onChange={e => setUserForm({...userForm, role:e.target.value})}><option value="student">Student</option><option value="teacher">Teacher</option></select></label>
+                {userForm.role === 'student' ? <label>Admission number<input value={userForm.admission_number} onChange={e => setUserForm({...userForm, admission_number:e.target.value})} placeholder="Optional" /></label> : <label>Staff number<input value={userForm.staff_number} onChange={e => setUserForm({...userForm, staff_number:e.target.value})} placeholder="Optional" /></label>}
+                <button className="submit-button" type="submit" disabled={userBusy}>{userBusy ? 'Creating account…' : 'Create account'} <UserPlus size={17} /></button>
+              </form>
+              {userNotice && <p className="notice" role="status">{userNotice}</p>}
+              <div className="user-list-heading"><h2>School accounts</h2><span>{users.length} shown</span></div>
+              {usersLoading ? <p className="empty-state">Loading accounts…</p> : users.length ? <div className="user-list">{users.map(user => <article className="user-row" key={user.id}><div><strong>{user.full_name || 'Name not set'}</strong><span>{user.email || 'No email'}{user.admission_number ? ` · ${user.admission_number}` : ''}{user.staff_number ? ` · ${user.staff_number}` : ''}</span></div><span className="role-chip">{user.role}</span></article>)}</div> : <p className="empty-state">No school accounts found yet.</p>}
+            </div> : <div className="admin-panel"><p className="empty-state">This section is not connected yet. The next development step will add its database actions.</p></div>}
+          </>}
         </section>
       </main>
     );
@@ -143,48 +176,18 @@ export default function App() {
 
   return (
     <main className="login-page">
-      <div className="photo-backdrop" aria-hidden="true">
-        <div className="campus-shape shape-one" />
-        <div className="campus-shape shape-two" />
-        <div className="campus-shape shape-three" />
-      </div>
-      <header className="topbar">
-        <div className="brand-mark"><GraduationCap size={25} /></div>
-        <div className="brand-copy">
-          <span className="brand-name">BIRMENK SCHOOLS</span>
-          <span className="brand-subtitle">RESULTS PORTAL</span>
-        </div>
-      </header>
+      <div className="photo-backdrop" aria-hidden="true"><div className="campus-shape shape-one" /><div className="campus-shape shape-two" /><div className="campus-shape shape-three" /></div>
+      <header className="topbar"><div className="brand-mark"><GraduationCap size={25} /></div><div className="brand-copy"><span className="brand-name">BIRMENK SCHOOLS</span><span className="brand-subtitle">RESULTS PORTAL</span></div></header>
       <section className="login-layout">
-        <div className="welcome-copy">
-          <span className="eyebrow"><span /> YOUR LEARNING JOURNEY, CLEARLY TRACKED</span>
-          <h1>Every result tells a story.</h1>
-          <p>Welcome to the BIRMENK Schools Results Portal. Sign in to access academic progress, performance and school updates.</p>
-          <div className="trust-note"><ShieldCheck size={17} /> A secure portal for the BIRMENK school community</div>
-        </div>
+        <div className="welcome-copy"><span className="eyebrow"><span /> YOUR LEARNING JOURNEY, CLEARLY TRACKED</span><h1>Every result tells a story.</h1><p>Welcome to the BIRMENK Schools Results Portal. Sign in to access academic progress, performance and school updates.</p><div className="trust-note"><ShieldCheck size={17} /> A secure portal for the BIRMENK school community</div></div>
         <section className="login-card">
-          <div className="card-emblem"><GraduationCap size={27} /></div>
-          <div className="card-heading"><h2>Welcome back</h2><p>Sign in to continue to your account</p></div>
-          <div className="role-switch" aria-label="Choose account type">
-            {roles.map((item) => (
-              <button key={item} type="button" className={role === item ? 'role active' : 'role'} onClick={() => { setRole(item); setNotice(''); }}>{item}</button>
-            ))}
-          </div>
-          <form onSubmit={handleSubmit}>
-            <label htmlFor="email">Email address</label>
-            <input id="email" type="email" autoComplete="username" placeholder="Enter your email address" value={email} onChange={(e) => setEmail(e.target.value)} required />
-            <div className="password-label">
-              <label htmlFor="password">Password</label>
-              <button className="text-button" type="button" onClick={() => setNotice('Password recovery will be enabled in the next authentication update.')}>Forgot password?</button>
-            </div>
-            <div className="password-wrap">
-              <input id="password" type={showPassword ? 'text' : 'password'} autoComplete="current-password" placeholder="Enter your password" value={password} onChange={(e) => setPassword(e.target.value)} required />
-              <button className="eye-button" type="button" aria-label={showPassword ? 'Hide password' : 'Show password'} onClick={() => setShowPassword(!showPassword)}>{showPassword ? <EyeOff size={19} /> : <Eye size={19} />}</button>
-            </div>
-            <button className="submit-button" type="submit" disabled={loading}>{loading ? 'Signing in…' : 'Sign in'} {!loading && <ArrowRight size={18} />}</button>
-            {notice && <p className="notice" role="status">{notice}</p>}
-          </form>
-          <p className="help-text">Having trouble signing in? Contact your school administrator.</p>
+          <div className="card-emblem"><GraduationCap size={27} /></div><div className="card-heading"><h2>Welcome back</h2><p>Sign in to continue to your account</p></div>
+          <div className="role-switch" aria-label="Choose account type">{roles.map(item => <button key={item} type="button" className={role === item ? 'role active' : 'role'} onClick={() => { setRole(item); setNotice(''); }}>{item}</button>)}</div>
+          <form onSubmit={handleSubmit}><label htmlFor="email">Email address</label><input id="email" type="email" autoComplete="username" placeholder="Enter your email address" value={email} onChange={e => setEmail(e.target.value)} required />
+            <div className="password-label"><label htmlFor="password">Password</label><button className="text-button" type="button" onClick={() => setNotice('Password recovery will be enabled in the next authentication update.')}>Forgot password?</button></div>
+            <div className="password-wrap"><input id="password" type={showPassword ? 'text' : 'password'} autoComplete="current-password" placeholder="Enter your password" value={password} onChange={e => setPassword(e.target.value)} required /><button className="eye-button" type="button" aria-label={showPassword ? 'Hide password' : 'Show password'} onClick={() => setShowPassword(!showPassword)}>{showPassword ? <EyeOff size={19} /> : <Eye size={19} />}</button></div>
+            <button className="submit-button" type="submit" disabled={loading}>{loading ? 'Signing in…' : 'Sign in'} {!loading && <ArrowRight size={18} />}</button>{notice && <p className="notice" role="status">{notice}</p>}
+          </form><p className="help-text">Having trouble signing in? Contact your school administrator.</p>
         </section>
       </section>
       <footer className="page-footer"><span>© {new Date().getFullYear()} BIRMENK Schools</span><span>Learning • Growth • Excellence</span></footer>
