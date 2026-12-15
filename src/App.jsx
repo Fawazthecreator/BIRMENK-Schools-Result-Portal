@@ -43,7 +43,6 @@ export default function App() {
   const [newSubjectName, setNewSubjectName] = useState('');
   const [newSubjectSection, setNewSubjectSection] = useState('primary');
   const schoolSections = [{ value: 'creche', label: 'Crèche' }, { value: 'nursery', label: 'Nursery' }, { value: 'primary', label: 'Primary' }, { value: 'junior', label: 'Junior Secondary' }, { value: 'senior', label: 'Senior Secondary' }];
-  const academicSessionChoices = [...new Set([...Array.from({ length: 26 }, (_, i) => { const year = new Date().getFullYear() - 3 + i; return `${year}/${year + 1}`; }), ...academicSessions.map(item => item.name)])].sort((a, b) => Number(a.slice(0, 4)) - Number(b.slice(0, 4)));
   const seniorDepartments = [{ value: 'science', label: 'Science' }, { value: 'arts', label: 'Arts' }, { value: 'commercial', label: 'Commercial' }];
   const [assignmentForm, setAssignmentForm] = useState({ teacher_id: '', class_id: '', subject_id: '' });
   const [teacherRoster, setTeacherRoster] = useState([]);
@@ -57,6 +56,7 @@ export default function App() {
   const [teacherWorkspaceBusy, setTeacherWorkspaceBusy] = useState(false);
   const [teacherWorkspaceNotice, setTeacherWorkspaceNotice] = useState('');
   const [academicSessions, setAcademicSessions] = useState([]);
+  const academicSessionChoices = [...new Set([...Array.from({ length: 26 }, (_, i) => { const year = new Date().getFullYear() - 3 + i; return `${year}/${year + 1}`; }), ...academicSessions.map(item => item.name)])].sort((a, b) => Number(a.slice(0, 4)) - Number(b.slice(0, 4)));
   const [academicTerms, setAcademicTerms] = useState([]);
   const [enrollableStudents, setEnrollableStudents] = useState([]);
   const [existingEnrollments, setExistingEnrollments] = useState([]);
