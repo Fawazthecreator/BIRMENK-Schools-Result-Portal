@@ -92,3 +92,29 @@ button { cursor: pointer; }
   .page-footer { gap: 12px; font-size: 9px; }
 }
 @media (max-width: 360px) { .login-card { padding: 22px 16px; } .page-footer { font-size: 8px; } }
+
+/* Authenticated portal shell */
+.submit-button:disabled { opacity: .7; cursor: wait; transform: none; }
+.portal-page { min-height: 100vh; color: #172536; background: #f4f8f5; }
+.portal-header { min-height: 78px; display: flex; align-items: center; gap: 12px; padding: 14px clamp(18px, 5vw, 64px); color: #fff; background: #102d45; }
+.portal-header .brand-copy { margin-right: auto; }
+.signout-button { display: inline-flex; align-items: center; gap: 8px; border: 1px solid rgba(255,255,255,.28); border-radius: 9px; padding: 10px 13px; color: #fff; background: transparent; font-size: 12px; font-weight: 700; }
+.portal-content { width: min(1100px, calc(100% - 36px)); margin: 0 auto; padding: 54px 0 70px; }
+.portal-kicker { color: #218252; font-size: 10px; font-weight: 800; letter-spacing: .16em; }
+.portal-content > h1 { margin: 12px 0 8px; font: 800 clamp(30px, 5vw, 44px)/1.15 Manrope, sans-serif; letter-spacing: -.04em; }
+.portal-intro { margin: 0; color: #69798a; font-size: 14px; }
+.portal-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; margin-top: 34px; }
+.portal-tile { min-height: 190px; padding: 24px; border: 1px solid #e3ebe5; border-radius: 16px; background: #fff; box-shadow: 0 7px 22px rgba(19,54,37,.045); }
+.tile-icon { width: 42px; height: 42px; display: grid; place-items: center; border-radius: 12px; color: #187347; background: #eaf5ee; }
+.portal-tile h2 { margin: 17px 0 6px; font: 700 17px Manrope, sans-serif; }
+.portal-tile p { margin: 0; color: #718092; font-size: 12px; line-height: 1.6; }
+.tile-status { display: inline-block; margin-top: 17px; color: #218252; font-size: 10px; font-weight: 700; }
+.portal-note { display: flex; align-items: center; gap: 8px; margin-top: 30px; color: #6d7d89; font-size: 11px; }
+@media (max-width: 620px) {
+  .portal-header { min-height: 68px; padding: 12px 16px; }
+  .portal-header .brand-mark { width: 40px; height: 40px; }
+  .signout-button { padding: 9px 10px; font-size: 11px; }
+  .portal-content { padding-top: 38px; }
+  .portal-grid { grid-template-columns: 1fr; gap: 13px; margin-top: 25px; }
+  .portal-tile { min-height: 165px; padding: 20px; }
+}
