@@ -314,34 +314,42 @@ button { cursor: pointer; }
 .student-print-sheet { display:none; }
 .student-print-trigger { display:inline-flex; align-items:center; justify-content:center; gap:8px; margin-top:16px; }
 @media print {
-  @page { size:A4 portrait; margin:12mm; }
-  body { background:#fff !important; color:#17251d !important; }
+  @page { size:A4 portrait; margin:5mm; }
+  html, body, #root { width:100% !important; height:auto !important; min-height:0 !important; margin:0 !important; padding:0 !important; background:#fff !important; }
+  body { color:#17251d !important; }
   body * { visibility:hidden !important; }
   .student-print-sheet, .student-print-sheet * { visibility:visible !important; }
-  .portal-page, .portal-content, .admin-panel { visibility:visible !important; overflow:visible !important; }
-  .student-print-sheet { display:block !important; visibility:visible !important; position:fixed; top:0; left:0; z-index:999999; width:100%; min-height:100vh; margin:0; padding:0; color:#17251d; background:#fff; font-family:Arial,sans-serif; font-size:10pt; }
+  .portal-page, .portal-content, .admin-panel { visibility:visible !important; overflow:visible !important; height:auto !important; max-height:none !important; }
+  .student-print-sheet {
+    display:block !important; position:absolute !important; top:0 !important; left:0 !important;
+    z-index:999999; width:100% !important; min-height:0 !important; height:auto !important;
+    margin:0 !important; padding:0 !important; box-sizing:border-box !important;
+    color:#17251d; background:#fff; font-family:Arial,sans-serif; font-size:8pt;
+    line-height:1.15; zoom:0.78; break-inside:avoid !important; page-break-inside:avoid !important;
+  }
   .portal-header, .student-print-trigger { display:none !important; }
-  .print-school-header { display:flex; flex-direction:column; align-items:center; gap:8px; padding:0 0 12px; border-bottom:3px double #176f45; text-align:center; }
-  .print-school-crest { display:grid; place-items:center; width:76px; height:76px; flex:0 0 76px; border:3px solid #176f45; border-radius:50%; color:#176f45; font:bold 24px Georgia,serif; margin:0 auto; }
+  .print-school-header { display:flex; flex-direction:column; align-items:center; gap:3px; padding:0 0 5px; border-bottom:2px double #176f45; text-align:center; }
+  .print-school-crest { display:grid; place-items:center; width:48px; height:48px; flex:0 0 48px; border:2px solid #176f45; border-radius:50%; color:#176f45; font:bold 17px Georgia,serif; margin:0 auto; }
   .print-school-heading { width:100%; text-align:center; }
-  .print-school-heading h1 { margin:0 0 5px; color:#176f45; font:bold 21px Georgia,serif; letter-spacing:1px; }
-  .print-school-heading p { margin:3px 0; font-size:8.5pt; line-height:1.35; }
-  .print-report-title { display:flex; justify-content:space-between; align-items:center; gap:12px; margin:15px 0 10px; padding:9px 11px; background:#eef5ef !important; border:1px solid #b8cdbd; }
-  .print-report-title h2 { margin:0; font-size:13pt; }
-  .print-report-title span { font-size:9pt; }
-  .print-student-details { display:grid; grid-template-columns:1fr 1fr; gap:3px 20px; margin:12px 0; }
-  .print-student-details p, .print-attendance p, .print-remarks p { margin:4px 0; }
-  .print-results-table { width:100%; border-collapse:collapse; margin:10px 0 13px; }
-  .print-results-table th, .print-results-table td { border:1px solid #8d9c91; padding:7px 8px; text-align:left; font-size:9pt; }
+  .print-school-heading h1 { margin:0 0 2px; color:#176f45; font:bold 16px Georgia,serif; letter-spacing:.6px; }
+  .print-school-heading p { margin:1px 0; font-size:7pt; line-height:1.15; }
+  .print-report-title { display:flex; justify-content:space-between; align-items:center; gap:8px; margin:6px 0 4px; padding:4px 6px; background:#eef5ef !important; border:1px solid #b8cdbd; }
+  .print-report-title h2 { margin:0; font-size:9pt; }
+  .print-report-title span { font-size:7pt; }
+  .print-student-details { display:grid; grid-template-columns:1fr 1fr; gap:1px 12px; margin:5px 0; }
+  .print-student-details p, .print-attendance p, .print-remarks p { margin:2px 0; font-size:7.2pt; }
+  .print-results-table { width:100%; border-collapse:collapse; margin:4px 0 5px; }
+  .print-results-table th, .print-results-table td { border:1px solid #8d9c91; padding:3px 4px; text-align:left; font-size:7pt; line-height:1.05; }
   .print-results-table th { background:#edf4ef !important; font-weight:bold; }
-  .print-attendance { display:flex; gap:35px; margin:8px 0; }
-  .print-assessments { display:grid; grid-template-columns:1fr 1fr; gap:18px; margin:12px 0; }
-  .print-assessments h3 { margin:0 0 5px; font-size:10pt; color:#176f45; }
-  .print-assessments ul { margin:0; padding-left:17px; columns:2; }
-  .print-assessments li { margin:3px 0; font-size:8.5pt; }
-  .print-remarks { margin-top:10px; padding-top:8px; border-top:1px solid #aab7ad; }
-  .print-stamp-footer { display:flex; justify-content:flex-end; margin-top:24px; }
-  .print-stamp-area { width:150px; height:90px; border:1px dashed #7b887e; display:flex; align-items:center; justify-content:center; }
-  .print-stamp-area span { margin:0; color:#69766c; font-size:8pt; text-align:center; }
+  .print-attendance { display:flex; gap:22px; margin:3px 0; }
+  .print-assessments { display:grid; grid-template-columns:1fr 1fr; gap:10px; margin:5px 0; }
+  .print-assessments h3 { margin:0 0 2px; font-size:7.5pt; color:#176f45; }
+  .print-assessments ul { margin:0; padding-left:13px; columns:2; }
+  .print-assessments li { margin:1px 0; font-size:6.8pt; line-height:1.05; }
+  .print-remarks { margin-top:4px; padding-top:4px; border-top:1px solid #aab7ad; }
+  .print-stamp-footer { display:flex; justify-content:flex-end; margin-top:7px; }
+  .print-stamp-area { width:105px; height:55px; border:1px dashed #7b887e; display:flex; align-items:center; justify-content:center; }
+  .print-stamp-area span { margin:0; color:#69766c; font-size:6.5pt; text-align:center; }
+  .student-print-sheet table, .student-print-sheet section, .student-print-sheet header, .student-print-sheet footer { break-inside:avoid !important; page-break-inside:avoid !important; }
   * { -webkit-print-color-adjust:exact; print-color-adjust:exact; }
 }
