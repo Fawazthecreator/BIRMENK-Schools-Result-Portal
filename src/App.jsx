@@ -95,27 +95,50 @@ export default function App() {
   }, [profile?.id, section]);
 
   async function createSchoolUser(event) {
-    event.preventDefault(); setUserNotice('');
-    if (!supabase) return;
+    event.preventDefault();
+    setUserNotice('');
+    if (!supabase) {
+      setUserNotice('Supabase is not configured. Check the Vercel environment variables.');
+      return;
+    }
+
     setUserBusy(true);
-    const { data, error } = await supabase.functions.invoke('admin-create-user', {
-      body: {
-        full_name: userForm.full_name.trim(),
-        email: userForm.email.trim(),
-        password: userForm.password,
-        role: userForm.role,
-        admission_number: userForm.role === 'student' ? userForm.admission_number.trim() : null,
-        staff_number: userForm.role === 'teacher' ? userForm.staff_number.trim() : null,
-      },
-    });
-    if (error || data?.error) {
-      setUserNotice(data?.error || error?.message || 'Could not create the account. Check that the secure admin function has been deployed.');
-    } else {
-      setUserNotice(`Account created for ${data.full_name}. Share the sign-in details with the user securely.`);
+    try {
+      const { data: sessionData, error: sessionError } = await supabase.auth.getSession();
+      const accessToken = sessionData?.session?.access_token;
+      if (sessionError || !accessToken) {
+        setUserNotice('Your admin session has expired. Sign out, sign in again, and retry.');
+        return;
+      }
+
+      const { data, error } = await supabase.functions.invoke('admin-create-user', {
+        headers: { Authorization: `Bearer ${accessToken}` },
+        body: {
+          full_name: userForm.full_name.trim(),
+          email: userForm.email.trim(),
+          password: userForm.password,
+          role: userForm.role,
+          admission_number: userForm.role === 'student' ? userForm.admission_number.trim() : null,
+          staff_number: userForm.role === 'teacher' ? userForm.staff_number.trim() : null,
+        },
+      });
+
+      if (error || data?.error) {
+        console.error('admin-create-user failed:', error, data);
+        const detail = error?.context?.message || error?.message || data?.error;
+        setUserNotice(`Account request failed: ${detail || 'Unknown error'}. Check the browser connection and try again.`);
+        return;
+      }
+
+      setUserNotice(`Account created for ${data.full_name}.`);
       setUserForm({ full_name: '', email: '', password: '', role: 'student', admission_number: '', staff_number: '' });
       await loadUsers();
+    } catch (error) {
+      console.error('admin-create-user request error:', error);
+      setUserNotice(`Could not reach the account service: ${error?.message || 'Network or browser connection error'}.`);
+    } finally {
+      setUserBusy(false);
     }
-    setUserBusy(false);
   }
 
   if (checkingSession) return <main className="login-page"><div className="login-card"><p>Checking your secure session…</p></div></main>;
