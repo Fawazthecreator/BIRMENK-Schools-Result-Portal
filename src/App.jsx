@@ -28,6 +28,8 @@ export default function App() {
   const [userCategory, setUserCategory] = useState('active-students');
   const [schoolClasses, setSchoolClasses] = useState([]);
   const [schoolSubjects, setSchoolSubjects] = useState([]);
+  const [subjectDepartmentDrafts, setSubjectDepartmentDrafts] = useState({});
+  const [newSubjectDepartments, setNewSubjectDepartments] = useState(['science', 'arts', 'commercial']);
   const [schoolTeachers, setSchoolTeachers] = useState([]);
   const [academicBusy, setAcademicBusy] = useState(false);
   const [academicNotice, setAcademicNotice] = useState('');
@@ -36,6 +38,7 @@ export default function App() {
   const [newSubjectName, setNewSubjectName] = useState('');
   const [newSubjectSection, setNewSubjectSection] = useState('primary');
   const schoolSections = [{ value: 'primary', label: 'Primary' }, { value: 'junior', label: 'Junior Secondary' }, { value: 'senior', label: 'Senior Secondary' }];
+  const seniorDepartments = [{ value: 'science', label: 'Science' }, { value: 'arts', label: 'Arts' }, { value: 'commercial', label: 'Commercial' }];
   const [assignmentForm, setAssignmentForm] = useState({ teacher_id: '', class_id: '', subject_id: '' });
 
 
@@ -116,15 +119,19 @@ export default function App() {
   async function loadAcademicData() {
     if (!supabase) return;
     setAcademicBusy(true); setAcademicNotice('');
-    const [c, sub, teachers] = await Promise.all([
+    const [c, sub, teachers, departmentRows] = await Promise.all([
       supabase.from('classes').select('id,name,level_order,school_section').order('school_section').order('level_order').order('name'),
       supabase.from('subjects').select('id,name,code,school_section').order('school_section').order('name'),
-      supabase.from('profiles').select('id,full_name,email').eq('role','teacher').eq('is_active',true).order('full_name')
+      supabase.from('profiles').select('id,full_name,email').eq('role','teacher').eq('is_active',true).order('full_name'),
+      supabase.from('subject_departments').select('subject_id,department')
     ]);
-    const failed=[c,sub,teachers].find(x=>x.error);
+    const failed=[c,sub,teachers,departmentRows].find(x=>x.error);
     if(failed) setAcademicNotice(failed.error.message);
     else {
       setSchoolClasses(c.data||[]); setSchoolSubjects(sub.data||[]);
+      const mapped = {};
+      (departmentRows.data||[]).forEach(row => { mapped[row.subject_id] = [...(mapped[row.subject_id]||[]), row.department]; });
+      setSubjectDepartmentDrafts(Object.fromEntries((sub.data||[]).filter(x=>x.school_section==='senior').map(x=>[x.id, mapped[x.id]||[]])));
       setSchoolTeachers(teachers.data||[]);
       const firstClass = c.data?.[0]?.id || '';
       setAssignmentForm(v=>({...v,teacher_id:v.teacher_id||teachers.data?.[0]?.id||'',class_id:v.class_id||firstClass,subject_id:v.subject_id||sub.data?.[0]?.id||''}));
@@ -154,11 +161,28 @@ export default function App() {
     e?.preventDefault?.();
     const name = newSubjectName.trim();
     if (!name) { setAcademicNotice('Enter a subject name first.'); return; }
+    if (newSubjectSection === 'senior' && !newSubjectDepartments.length) {
+      setAcademicNotice('Choose at least one department for this Senior Secondary subject.');
+      return;
+    }
     if (!supabase) { setAcademicNotice('Database connection is not ready. Please refresh the page.'); return; }
     setAcademicBusy(true); setAcademicNotice('Saving subject...');
     try {
-      const { error } = await supabase.from('subjects').insert({ name, school_section: newSubjectSection });
+      const { data: subject, error } = await supabase.from('subjects')
+        .insert({ name, school_section: newSubjectSection })
+        .select('id')
+        .single();
       if (error) throw error;
+      if (newSubjectSection === 'senior') {
+        const { error: mappingError } = await supabase.rpc('set_senior_subject_departments', {
+          target_subject_id: subject.id,
+          target_departments: newSubjectDepartments
+        });
+        if (mappingError) {
+          await supabase.from('subjects').delete().eq('id', subject.id);
+          throw mappingError;
+        }
+      }
       setNewSubjectName('');
       setAcademicNotice('Subject added successfully.');
       await loadAcademicData();
@@ -168,7 +192,31 @@ export default function App() {
       setAcademicBusy(false);
     }
   }
-  async function removeSchoolSubject(subject) {
+
+  async function saveSubjectDepartments(subject) {
+    const departments = subjectDepartmentDrafts[subject.id] || [];
+    if (!departments.length) {
+      setAcademicNotice('Choose at least one department for this subject.');
+      return;
+    }
+    setAcademicBusy(true);
+    setAcademicNotice(`Saving departments for ${subject.name}...`);
+    try {
+      const { error } = await supabase.rpc('set_senior_subject_departments', {
+        target_subject_id: subject.id,
+        target_departments: departments
+      });
+      if (error) throw error;
+      setAcademicNotice(`Department settings saved for ${subject.name}.`);
+      await loadAcademicData();
+    } catch (error) {
+      setAcademicNotice(error?.message || 'Could not save this subject department mapping.');
+    } finally {
+      setAcademicBusy(false);
+    }
+  }
+
+    async function removeSchoolSubject(subject) {
     const confirmed = window.confirm(`Remove ${subject.name}? This will also remove its class links and teacher assignments. Subjects already used in results cannot be removed.`);
     if (!confirmed) return;
     setAcademicBusy(true);
@@ -386,9 +434,10 @@ export default function App() {
                 <form className="stacked-admin-form" onSubmit={addSchoolSubject}>
                   <label>School section<select value={newSubjectSection} onChange={e=>setNewSubjectSection(e.target.value)} required>{schoolSections.map(x=><option key={x.value} value={x.value}>{x.label}</option>)}</select></label>
                   <label>Subject name<input value={newSubjectName} onChange={e=>setNewSubjectName(e.target.value)} placeholder="e.g. Mathematics" required /></label>
+                  {newSubjectSection === 'senior' && <fieldset className="department-fieldset"><legend>Departments offering this subject</legend><div className="department-options">{seniorDepartments.map(dept=><label key={dept.value} className="department-option"><input type="checkbox" checked={newSubjectDepartments.includes(dept.value)} onChange={e=>setNewSubjectDepartments(current=>e.target.checked?[...current,dept.value]:current.filter(x=>x!==dept.value))}/>{dept.label}</label>)}</div><p className="panel-subtext">Select more than one for shared subjects.</p></fieldset>}
                   <button className="submit-button" type="submit" disabled={academicBusy}>Add subject</button>
                 </form>
-                {schoolSections.map(sectionItem=><div className="academic-group" key={sectionItem.value}><h3>{sectionItem.label} subjects</h3><div className="simple-chip-list">{schoolSubjects.filter(x=>x.school_section===sectionItem.value).map(x=><span className="simple-chip subject-chip" key={x.id}><span>{x.name}</span><button type="button" className="icon-danger-button" aria-label={`Remove ${x.name}`} title={`Remove ${x.name}`} disabled={academicBusy} onClick={()=>removeSchoolSubject(x)}><Trash2 size={15}/></button></span>)}{!schoolSubjects.some(x=>x.school_section===sectionItem.value)&&<p className="empty-state">No subjects added in this section yet.</p>}</div></div>)}
+                {schoolSections.map(sectionItem=><div className="academic-group" key={sectionItem.value}><h3>{sectionItem.label} subjects</h3>{schoolSubjects.filter(x=>x.school_section===sectionItem.value).length ? <div className="subject-admin-list">{schoolSubjects.filter(x=>x.school_section===sectionItem.value).map(x=><div className="subject-admin-row" key={x.id}><div className="subject-admin-name"><strong>{x.name}</strong><button type="button" className="icon-danger-button" aria-label={`Remove ${x.name}`} title={`Remove ${x.name}`} disabled={academicBusy} onClick={()=>removeSchoolSubject(x)}><Trash2 size={15}/></button></div>{sectionItem.value==='senior'&&<><div className="department-options">{seniorDepartments.map(dept=><label key={dept.value} className="department-option"><input type="checkbox" checked={(subjectDepartmentDrafts[x.id]||[]).includes(dept.value)} onChange={e=>setSubjectDepartmentDrafts(current=>({...current,[x.id]:e.target.checked?[...(current[x.id]||[]),dept.value]:(current[x.id]||[]).filter(d=>d!==dept.value)}))}/>{dept.label}</label>)}</div><button type="button" className="refresh-button save-departments-button" disabled={academicBusy} onClick={()=>saveSubjectDepartments(x)}>Save departments</button></>}</div>)}</div> : <p className="empty-state">No subjects added in this section yet.</p>}</div>)}
               </div>
               <div className="admin-panel"><h2 className="academic-title">Assign class teacher</h2><p className="panel-subtext">Choose one teacher for a class. That teacher enters scores for every subject using the handwritten marks from subject teachers.</p>
                 <form className="stacked-admin-form" onSubmit={assignTeacherToClass}><label>Class teacher<select value={assignmentForm.teacher_id} onChange={e=>setAssignmentForm({...assignmentForm,teacher_id:e.target.value})} required><option value="">Select teacher</option>{schoolTeachers.map(x=><option key={x.id} value={x.id}>{x.full_name||x.email}</option>)}</select></label>
