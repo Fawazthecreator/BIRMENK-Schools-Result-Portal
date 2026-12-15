@@ -134,6 +134,40 @@ export default function App() {
     }
   }
 
+  async function reactivateSchoolUser(user) {
+    const confirmed = window.confirm(`Reactivate ${user.full_name || user.email || 'this account'}? They will be able to sign in to the school portal again.`);
+    if (!confirmed) return;
+
+    setUserNotice('');
+    setUserBusy(true);
+    try {
+      const { data: sessionData, error: sessionError } = await supabase.auth.getSession();
+      const accessToken = sessionData?.session?.access_token;
+      if (sessionError || !accessToken) {
+        setUserNotice('Your admin session has expired. Sign out and sign in again.');
+        return;
+      }
+
+      const { data, error } = await supabase.functions.invoke('admin-reactivate-user', {
+        headers: { Authorization: `Bearer ${accessToken}` },
+        body: { user_id: user.id },
+      });
+
+      if (error || data?.error) {
+        const detail = error?.context?.message || error?.message || data?.error;
+        setUserNotice(`Could not reactivate account: ${detail || 'Unknown error'}`);
+        return;
+      }
+
+      setUserNotice(`Account reactivated: ${data.full_name || user.email}.`);
+      await loadUsers();
+    } catch (error) {
+      setUserNotice(`Could not reach the account service: ${error?.message || 'Network error'}`);
+    } finally {
+      setUserBusy(false);
+    }
+  }
+
   async function createSchoolUser(event) {
     event.preventDefault();
     setUserNotice('');
@@ -229,7 +263,7 @@ export default function App() {
               </form>
               {userNotice && <p className="notice" role="status">{userNotice}</p>}
               <div className="user-list-heading"><h2>School accounts</h2><span>{users.length} shown</span></div>
-              {usersLoading ? <p className="empty-state">Loading accounts…</p> : users.length ? <div className="user-list">{users.map(user => <article className="user-row" key={user.id}><div><strong>{user.full_name || 'Name not set'}</strong><span>{user.email || 'No email'}{user.admission_number ? ` · ${user.admission_number}` : ''}{user.staff_number ? ` · ${user.staff_number}` : ''}</span></div><span className="role-chip">{user.role}</span><span className="role-chip">{user.is_active === false ? 'Inactive' : 'Active'}</span>{user.role !== 'admin' && user.is_active !== false && <button className="refresh-button" type="button" disabled={userBusy} onClick={() => deactivateSchoolUser(user)}><UserX size={15} /> Remove</button>}</article>)}</div> : <p className="empty-state">No school accounts found yet.</p>}
+              {usersLoading ? <p className="empty-state">Loading accounts…</p> : users.length ? <div className="user-list">{users.map(user => <article className="user-row" key={user.id}><div><strong>{user.full_name || 'Name not set'}</strong><span>{user.email || 'No email'}{user.admission_number ? ` · ${user.admission_number}` : ''}{user.staff_number ? ` · ${user.staff_number}` : ''}</span></div><span className="role-chip">{user.role}</span><span className="role-chip">{user.is_active === false ? 'Inactive' : 'Active'}</span>{user.role !== 'admin' && (user.is_active === false ? <button className="refresh-button" type="button" disabled={userBusy} onClick={() => reactivateSchoolUser(user)}>Reactivate</button> : <button className="refresh-button" type="button" disabled={userBusy} onClick={() => deactivateSchoolUser(user)}><UserX size={15} /> Remove</button>)}</article>)}</div> : <p className="empty-state">No school accounts found yet.</p>}
             </div> : <div className="admin-panel"><p className="empty-state">This section is not connected yet. The next development step will add its database actions.</p></div>}
           </>}
         </section>
