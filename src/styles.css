@@ -377,3 +377,65 @@ button { cursor: pointer; }
   .print-report-footer { display:flex !important; justify-content:space-between !important; align-items:center !important; gap:8px !important; margin-top:7px !important; padding-top:4px !important; border-top:1px solid #dce4de !important; color:#718078 !important; font-size:5.6pt !important; }
   .print-report-footer span:last-child { text-align:right !important; }
 }
+
+
+/* Compact, accessible accordion panels for long admin pages */
+.collapsible-panel {
+  padding: 0;
+  overflow: hidden;
+}
+.collapsible-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 18px 20px;
+  cursor: pointer;
+  list-style: none;
+  min-height: 68px;
+}
+.collapsible-heading::-webkit-details-marker { display: none; }
+.collapsible-heading > span:first-child {
+  display: grid;
+  gap: 4px;
+}
+.collapsible-heading strong {
+  color: var(--text-primary, #172b25);
+  font-size: 1rem;
+}
+.collapsible-heading small {
+  color: var(--text-muted, #64748b);
+  font-size: .82rem;
+  font-weight: 400;
+}
+.accordion-indicator {
+  display: grid;
+  place-items: center;
+  flex: 0 0 30px;
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  background: rgba(16, 120, 78, .09);
+  color: #087a50;
+  font-size: 1.35rem;
+  line-height: 1;
+  transition: transform .18s ease;
+}
+.collapsible-panel[open] .accordion-indicator {
+  transform: rotate(45deg);
+}
+.collapsible-content {
+  padding: 0 20px 20px;
+  border-top: 1px solid rgba(100, 116, 139, .14);
+}
+.collapsible-content > .panel-heading {
+  justify-content: flex-end;
+  margin-top: 12px;
+}
+.collapsible-content .stacked-admin-form {
+  margin-top: 12px;
+}
+@media (max-width: 600px) {
+  .collapsible-heading { padding: 16px; }
+  .collapsible-content { padding: 0 16px 16px; }
+}
