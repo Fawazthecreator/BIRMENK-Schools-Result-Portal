@@ -62,7 +62,6 @@ export default function App() {
   const [enrollableStudents, setEnrollableStudents] = useState([]);
   const [existingEnrollments, setExistingEnrollments] = useState([]);
   const [sessionForm, setSessionForm] = useState({ name: '', is_current: true });
-  const [termForm, setTermForm] = useState({ session_id: '', name: 'First Term', is_current: true });
   const [enrollmentForm, setEnrollmentForm] = useState({ student_id: '', class_id: '', session_id: '' });
   const [selectedEnrollmentStudents, setSelectedEnrollmentStudents] = useState([]);
   const [enrollmentNotice, setEnrollmentNotice] = useState('');
@@ -555,7 +554,7 @@ export default function App() {
       }
       const { error } = await supabase.from('academic_sessions').insert({name:sessionForm.name.trim(),is_current:sessionForm.is_current});
       if (error) throw error;
-      setSessionForm({name:'',is_current:false}); setEnrollmentNotice('Academic session created.'); await loadEnrollmentData();
+      setSessionForm({name:'',is_current:false}); setEnrollmentNotice('Academic session created. First, Second and Third Terms have been created automatically.'); await loadEnrollmentData();
     } catch(error) { setEnrollmentNotice(error.message||'Could not create session.'); }
     finally { setEnrollmentBusy(false); }
   }
@@ -569,19 +568,6 @@ export default function App() {
       setEnrollmentNotice(`${term.name} (${academicSessions.find(x => x.id === term.session_id)?.name || 'selected session'}) is now the current term. Previous terms are locked for teacher editing.`);
       await loadEnrollmentData();
     } catch(error) { setEnrollmentNotice(error.message || 'Could not change the current term.'); }
-    finally { setEnrollmentBusy(false); }
-  }
-  async function createAcademicTerm(e) {
-    e.preventDefault(); setEnrollmentBusy(true); setEnrollmentNotice('');
-    try {
-      if (termForm.is_current) {
-        const { error: clearError } = await supabase.from('terms').update({is_current:false}).eq('is_current',true);
-        if (clearError) throw clearError;
-      }
-      const { error } = await supabase.from('terms').insert({session_id:termForm.session_id,name:termForm.name.trim(),is_current:termForm.is_current});
-      if (error) throw error;
-      setEnrollmentNotice('Term created successfully.'); await loadEnrollmentData();
-    } catch(error) { setEnrollmentNotice(error.message||'Could not create term.'); }
     finally { setEnrollmentBusy(false); }
   }
   async function enrolStudentsInBulk(e) {
@@ -1281,12 +1267,11 @@ export default function App() {
                 <form className="stacked-admin-form" onSubmit={createAcademicSession}><label>Choose academic session<select value={sessionForm.name} onChange={e=>setSessionForm(v=>({...v,name:e.target.value}))} required><option value="">Select academic year</option>{academicSessionChoices.map(year=><option key={year} value={year}>{year}</option>)}</select></label><label className="check-line"><input type="checkbox" checked={sessionForm.is_current} onChange={e=>setSessionForm(v=>({...v,is_current:e.target.checked}))}/> Set as current session</label><button className="submit-button" type="submit" disabled={enrollmentBusy}>Create session</button></form>
                 <div className="simple-chip-list">{academicSessions.map(x=><span className="simple-chip" key={x.id}>{x.name}{x.is_current?' · Current':''}</span>)}{!academicSessions.length&&<p className="empty-state">No academic sessions yet.</p>}</div>
               </div>
-              <div className="admin-panel"><h2 className="academic-title">Terms</h2><p className="panel-subtext">Create terms for each academic session, then choose exactly which term the school is currently in.</p>
+              <div className="admin-panel"><h2 className="academic-title">Terms</h2><p className="panel-subtext">Each academic session automatically has First Term, Second Term and Third Term. Select the session and term the school is currently in below.</p>
                 <div className="stacked-admin-form">
                   <label>Current academic term<select value={currentTermSelectionId} onChange={e=>setCurrentTermSelectionId(e.target.value)}><option value="">Select the term we are currently in</option>{academicSessions.map(session=><optgroup key={session.id} label={session.name}>{academicTerms.filter(term=>term.session_id===session.id).map(term=><option key={term.id} value={term.id}>{term.name}{term.is_current?' · Current':''}</option>)}</optgroup>)}</select></label>
                   <button className="submit-button" type="button" onClick={setCurrentAcademicTerm} disabled={enrollmentBusy||!currentTermSelectionId}>{enrollmentBusy?'Updating…':'Set selected term as current'}</button>
                 </div>
-                <form className="stacked-admin-form" onSubmit={createAcademicTerm}><label>Academic session<select value={termForm.session_id} onChange={e=>setTermForm(v=>({...v,session_id:e.target.value}))} required><option value="">Select session</option>{academicSessions.map(x=><option key={x.id} value={x.id}>{x.name}</option>)}</select></label><label>Term name<select value={termForm.name} onChange={e=>setTermForm(v=>({...v,name:e.target.value}))}><option>First Term</option><option>Second Term</option><option>Third Term</option></select></label><label className="check-line"><input type="checkbox" checked={termForm.is_current} onChange={e=>setTermForm(v=>({...v,is_current:e.target.checked}))}/> Set as current term when creating</label><button className="submit-button" type="submit" disabled={enrollmentBusy||!academicSessions.length}>Create term</button></form>
                 {academicSessions.map(session=><div className="academic-group" key={session.id}><h3>{session.name}</h3><div className="simple-chip-list">{academicTerms.filter(t=>t.session_id===session.id).map(t=><span className="simple-chip" key={t.id}>{t.name}{t.is_current?' · Current':''}</span>)}{!academicTerms.some(t=>t.session_id===session.id)&&<p className="empty-state">No terms created for this session.</p>}</div></div>)}
                 {enrollmentNotice&&<p className="notice" role="status">{enrollmentNotice}</p>}
               </div>
