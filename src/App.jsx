@@ -33,8 +33,10 @@ export default function App() {
   const [academicBusy, setAcademicBusy] = useState(false);
   const [academicNotice, setAcademicNotice] = useState('');
   const [newClassName, setNewClassName] = useState('');
+  const [newClassSection, setNewClassSection] = useState('primary');
   const [newSubjectName, setNewSubjectName] = useState('');
-  const [linkForm, setLinkForm] = useState({ class_id: '', subject_id: '' });
+  const [newSubjectSection, setNewSubjectSection] = useState('primary');
+  const schoolSections = [{ value: 'primary', label: 'Primary' }, { value: 'junior', label: 'Junior Secondary' }, { value: 'senior', label: 'Senior Secondary' }];
   const [assignmentForm, setAssignmentForm] = useState({ teacher_id: '', class_id: '', subject_id: '' });
 
 
@@ -115,18 +117,16 @@ export default function App() {
   async function loadAcademicData() {
     if (!supabase) return;
     setAcademicBusy(true); setAcademicNotice('');
-    const [c, sub, links, teachers] = await Promise.all([
-      supabase.from('classes').select('id,name,level_order').order('level_order').order('name'),
-      supabase.from('subjects').select('id,name,code').order('name'),
-      supabase.from('class_subjects').select('id,class_id,subject_id'),
+    const [c, sub, teachers] = await Promise.all([
+      supabase.from('classes').select('id,name,level_order,school_section').order('school_section').order('level_order').order('name'),
+      supabase.from('subjects').select('id,name,code,school_section').order('school_section').order('name'),
       supabase.from('profiles').select('id,full_name,email').eq('role','teacher').eq('is_active',true).order('full_name')
     ]);
-    const failed=[c,sub,links,teachers].find(x=>x.error);
+    const failed=[c,sub,teachers].find(x=>x.error);
     if(failed) setAcademicNotice(failed.error.message);
     else {
       setSchoolClasses(c.data||[]); setSchoolSubjects(sub.data||[]);
-      setClassSubjects(links.data||[]); setSchoolTeachers(teachers.data||[]);
-      setLinkForm(v=>({...v,class_id:v.class_id||c.data?.[0]?.id||'',subject_id:v.subject_id||sub.data?.[0]?.id||''}));
+      setSchoolTeachers(teachers.data||[]);
       setAssignmentForm(v=>({...v,teacher_id:v.teacher_id||teachers.data?.[0]?.id||'',class_id:v.class_id||c.data?.[0]?.id||'',subject_id:v.subject_id||sub.data?.[0]?.id||''}));
     }
     setAcademicBusy(false);
@@ -139,7 +139,7 @@ export default function App() {
     if (!supabase) { setAcademicNotice('Database connection is not ready. Please refresh the page.'); return; }
     setAcademicBusy(true); setAcademicNotice('Saving class...');
     try {
-      const { error } = await supabase.from('classes').insert({ name });
+      const { error } = await supabase.from('classes').insert({ name, school_section: newClassSection });
       if (error) throw error;
       setNewClassName('');
       setAcademicNotice('Class added successfully.');
@@ -157,7 +157,7 @@ export default function App() {
     if (!supabase) { setAcademicNotice('Database connection is not ready. Please refresh the page.'); return; }
     setAcademicBusy(true); setAcademicNotice('Saving subject...');
     try {
-      const { error } = await supabase.from('subjects').insert({ name });
+      const { error } = await supabase.from('subjects').insert({ name, school_section: newSubjectSection });
       if (error) throw error;
       setNewSubjectName('');
       setAcademicNotice('Subject added successfully.');
@@ -187,13 +187,6 @@ export default function App() {
     }
   }
 
-  async function linkSubjectToClass(e) {
-    e.preventDefault(); setAcademicNotice(''); setAcademicBusy(true);
-    const {error}=await supabase.from('class_subjects').insert(linkForm);
-    if(error)setAcademicNotice(error.code==='23505'?'That subject is already linked to this class.':error.message);
-    else {setAcademicNotice('Subject linked to class.');await loadAcademicData();}
-    setAcademicBusy(false);
-  }
   async function assignTeacherToClass(e) {
     e.preventDefault();
     setAcademicNotice('');
@@ -381,18 +374,21 @@ export default function App() {
             <p className="portal-intro">{activeSection?.description || 'This section is being connected to your school records.'}</p>
 
             {section === 'classes' ? <div className="academic-management">
-              <div className="admin-panel"><div className="panel-heading"><div><h2>Classes</h2><p>Create the classes used by the school.</p></div><button className="refresh-button" onClick={loadAcademicData} disabled={academicBusy}><RefreshCw size={16} /> Refresh</button></div>
-                <form className="inline-admin-form" onSubmit={addSchoolClass}><input value={newClassName} onChange={e=>setNewClassName(e.target.value)} placeholder="e.g. JSS 1, SS 2" required /><button className="refresh-button" type="submit" disabled={academicBusy}>Add class</button></form>
-                <div className="simple-chip-list">{schoolClasses.map(x=><span className="simple-chip" key={x.id}>{x.name}</span>)}{!schoolClasses.length&&<p className="empty-state">No classes added yet.</p>}</div>
+              <div className="admin-panel"><div className="panel-heading"><div><h2>School classes</h2><p>Add every class name and place it under the correct school section.</p></div><button className="refresh-button" onClick={loadAcademicData} disabled={academicBusy}><RefreshCw size={16} /> Refresh</button></div>
+                <form className="stacked-admin-form" onSubmit={addSchoolClass}>
+                  <label>School section<select value={newClassSection} onChange={e=>setNewClassSection(e.target.value)} required>{schoolSections.map(x=><option key={x.value} value={x.value}>{x.label}</option>)}</select></label>
+                  <label>Class name<input value={newClassName} onChange={e=>setNewClassName(e.target.value)} placeholder="e.g. Primary 1, JSS 1, SS 1" required /></label>
+                  <button className="submit-button" type="submit" disabled={academicBusy}>Add class</button>
+                </form>
+                {schoolSections.map(sectionItem=><div className="academic-group" key={sectionItem.value}><h3>{sectionItem.label}</h3><div className="simple-chip-list">{schoolClasses.filter(x=>x.school_section===sectionItem.value).map(x=><span className="simple-chip" key={x.id}>{x.name}</span>)}{!schoolClasses.some(x=>x.school_section===sectionItem.value)&&<p className="empty-state">No classes added in this section yet.</p>}</div></div>)}
               </div>
-              <div className="admin-panel"><h2 className="academic-title">Subjects</h2><p className="panel-subtext">Add the subjects taught at the school.</p>
-                <form className="inline-admin-form" onSubmit={addSchoolSubject}><input value={newSubjectName} onChange={e=>setNewSubjectName(e.target.value)} placeholder="e.g. Mathematics" required /><button className="refresh-button" type="submit" disabled={academicBusy}>Add subject</button></form>
-                <div className="simple-chip-list">{schoolSubjects.map(x=><span className="simple-chip subject-chip" key={x.id}><span>{x.name}</span><button type="button" className="icon-danger-button" aria-label={`Remove ${x.name}`} title={`Remove ${x.name}`} disabled={academicBusy} onClick={()=>removeSchoolSubject(x)}><Trash2 size={15}/></button></span>)}{!schoolSubjects.length&&<p className="empty-state">No subjects added yet.</p>}</div>
-              </div>
-              <div className="admin-panel"><h2 className="academic-title">Link subjects to classes</h2><p className="panel-subtext">Choose which subjects are offered by each class.</p>
-                <form className="stacked-admin-form" onSubmit={linkSubjectToClass}><label>Class<select value={linkForm.class_id} onChange={e=>setLinkForm({...linkForm,class_id:e.target.value})} required><option value="">Select class</option>{schoolClasses.map(x=><option key={x.id} value={x.id}>{x.name}</option>)}</select></label>
-                  <label>Subject<select value={linkForm.subject_id} onChange={e=>setLinkForm({...linkForm,subject_id:e.target.value})} required><option value="">Select subject</option>{schoolSubjects.map(x=><option key={x.id} value={x.id}>{x.name}</option>)}</select></label><button className="submit-button" type="submit" disabled={academicBusy||!schoolClasses.length||!schoolSubjects.length}>Link subject</button></form>
-                <div className="linked-subject-list">{classSubjects.map(link=><div className="linked-subject-row" key={link.id}><strong>{schoolClasses.find(x=>x.id===link.class_id)?.name||'Class'}</strong><span>{schoolSubjects.find(x=>x.id===link.subject_id)?.name||'Subject'}</span></div>)}{!classSubjects.length&&<p className="empty-state">No class-subject links yet.</p>}</div>
+              <div className="admin-panel"><h2 className="academic-title">School subjects</h2><p className="panel-subtext">Add the complete subject master list for each section. Include every senior-school department's subjects here; the class teacher will choose each student's subjects when preparing the report card.</p>
+                <form className="stacked-admin-form" onSubmit={addSchoolSubject}>
+                  <label>School section<select value={newSubjectSection} onChange={e=>setNewSubjectSection(e.target.value)} required>{schoolSections.map(x=><option key={x.value} value={x.value}>{x.label}</option>)}</select></label>
+                  <label>Subject name<input value={newSubjectName} onChange={e=>setNewSubjectName(e.target.value)} placeholder="e.g. Mathematics" required /></label>
+                  <button className="submit-button" type="submit" disabled={academicBusy}>Add subject</button>
+                </form>
+                {schoolSections.map(sectionItem=><div className="academic-group" key={sectionItem.value}><h3>{sectionItem.label} subjects</h3><div className="simple-chip-list">{schoolSubjects.filter(x=>x.school_section===sectionItem.value).map(x=><span className="simple-chip subject-chip" key={x.id}><span>{x.name}</span><button type="button" className="icon-danger-button" aria-label={`Remove ${x.name}`} title={`Remove ${x.name}`} disabled={academicBusy} onClick={()=>removeSchoolSubject(x)}><Trash2 size={15}/></button></span>)}{!schoolSubjects.some(x=>x.school_section===sectionItem.value)&&<p className="empty-state">No subjects added in this section yet.</p>}</div></div>)}
               </div>
               <div className="admin-panel"><h2 className="academic-title">Assign class teacher</h2><p className="panel-subtext">Choose one teacher for a class. That teacher enters scores for every subject using the handwritten marks from subject teachers.</p>
                 <form className="stacked-admin-form" onSubmit={assignTeacherToClass}><label>Class teacher<select value={assignmentForm.teacher_id} onChange={e=>setAssignmentForm({...assignmentForm,teacher_id:e.target.value})} required><option value="">Select teacher</option>{schoolTeachers.map(x=><option key={x.id} value={x.id}>{x.full_name||x.email}</option>)}</select></label>
