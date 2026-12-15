@@ -319,7 +319,7 @@ button { cursor: pointer; }
   body * { visibility:hidden !important; }
   .student-print-sheet, .student-print-sheet * { visibility:visible !important; }
   .student-print-sheet { display:block !important; position:absolute; inset:0 auto auto 0; width:100%; margin:0; padding:0; color:#17251d; background:#fff; font-family:Arial,sans-serif; font-size:10pt; }
-  .portal-header, .portal-content, .student-print-trigger { display:none !important; }
+  .portal-header, .student-print-trigger { display:none !important; }
   .print-school-header { display:flex; align-items:center; gap:15px; padding:0 0 12px; border-bottom:3px double #176f45; }
   .print-school-crest { display:grid; place-items:center; width:76px; height:76px; flex:0 0 76px; border:3px solid #176f45; border-radius:50%; color:#176f45; font:bold 24px Georgia,serif; }
   .print-school-heading { flex:1; text-align:center; }
