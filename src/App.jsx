@@ -244,8 +244,13 @@ export default function App() {
     setTeacherReportBusy(true);
     setTeacherWorkspaceNotice('');
     try {
+      const { data: existingReport, error: reportReadError } = await supabase.from('student_term_reports')
+        .select('principal_remark,status').eq('enrollment_id', teacherStudentId).eq('term_id', teacherTermId).maybeSingle();
+      if (reportReadError) throw reportReadError;
+      if (existingReport?.status === 'published') throw new Error('This report has already been published. Ask the administrator if a correction is needed.');
       const { error } = await supabase.from('student_term_reports').upsert({
         enrollment_id: teacherStudentId, term_id: teacherTermId,
+        principal_remark: existingReport?.principal_remark || '',
         psychomotor_scores: Object.fromEntries(Object.entries(teacherPsychomotor).map(([key,value]) => [key, Number(value)])),
         affective_scores: Object.fromEntries(Object.entries(teacherAffective).map(([key,value]) => [key, Number(value)])),
         teacher_remark: teacherRemark.trim(), teacher_id: profile.id, status: 'draft',
