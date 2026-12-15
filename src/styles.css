@@ -170,3 +170,8 @@ button { cursor: pointer; }
 .linked-subject-row strong { color:#203246; }
 .linked-subject-row span { color:#718092; text-align:right; }
 @media(max-width:480px) { .inline-admin-form { align-items:stretch; flex-direction:column; } .inline-admin-form .refresh-button { justify-content:center; } }
+
+
+.subject-chip { display:inline-flex; align-items:center; gap:8px; padding:5px 7px 5px 11px; }
+.icon-danger-button { display:inline-grid; place-items:center; width:27px; height:27px; border:0; border-radius:50%; color:#a43d3d; background:#fff0f0; cursor:pointer; }
+.icon-danger-button:disabled { opacity:.45; cursor:not-allowed; }
