@@ -260,7 +260,7 @@ export default function App() {
   }, [profile?.id]);
 
   useEffect(() => {
-    if (profile?.role === 'student' && section === 'results' && studentTermId) loadStudentTermResults(studentTermId);
+    if (profile?.role === 'student' && studentTermId) loadStudentTermResults(studentTermId);
   }, [profile?.id, section, studentTermId]);
 
   async function loadTeacherWorkspace(preferredId = '') {
