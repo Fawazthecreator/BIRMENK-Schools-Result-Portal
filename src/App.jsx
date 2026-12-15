@@ -29,7 +29,7 @@ export default function App() {
   const [schoolClasses, setSchoolClasses] = useState([]);
   const [schoolSubjects, setSchoolSubjects] = useState([]);
   const [subjectDepartmentDrafts, setSubjectDepartmentDrafts] = useState({});
-  const [newSubjectDepartments, setNewSubjectDepartments] = useState(['science', 'arts', 'commercial']);
+  const [newSubjectDepartments, setNewSubjectDepartments] = useState([]);
   const [schoolTeachers, setSchoolTeachers] = useState([]);
   const [academicBusy, setAcademicBusy] = useState(false);
   const [academicNotice, setAcademicNotice] = useState('');
@@ -184,6 +184,7 @@ export default function App() {
         }
       }
       setNewSubjectName('');
+      setNewSubjectDepartments([]);
       setAcademicNotice('Subject added successfully.');
       await loadAcademicData();
     } catch (error) {
