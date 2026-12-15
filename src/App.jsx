@@ -43,6 +43,9 @@ export default function App() {
   const seniorDepartments = [{ value: 'science', label: 'Science' }, { value: 'arts', label: 'Arts' }, { value: 'commercial', label: 'Commercial' }];
   const [assignmentForm, setAssignmentForm] = useState({ teacher_id: '', class_id: '', subject_id: '' });
   const [teacherRoster, setTeacherRoster] = useState([]);
+  const [teacherClassScoreRows, setTeacherClassScoreRows] = useState([]);
+  const [teacherClassSubjectColumns, setTeacherClassSubjectColumns] = useState([]);
+  const [teacherClassScoresBusy, setTeacherClassScoresBusy] = useState(false);
   const [teacherStudentId, setTeacherStudentId] = useState('');
   const [teacherSubjectOptions, setTeacherSubjectOptions] = useState([]);
   const [teacherSelectedSubjects, setTeacherSelectedSubjects] = useState([]);
@@ -305,6 +308,57 @@ export default function App() {
   useEffect(() => {
     if (profile?.role === 'teacher' && (section === 'subjects' || section === 'results')) loadTeacherWorkspace();
   }, [profile?.id, section]);
+
+  useEffect(() => {
+    if (profile?.role !== 'teacher' || section !== 'results' || !teacherTermId || !teacherRoster.length) {
+      setTeacherClassScoreRows([]);
+      setTeacherClassSubjectColumns([]);
+      return;
+    }
+    let active = true;
+    (async () => {
+      setTeacherClassScoresBusy(true);
+      setTeacherWorkspaceNotice('');
+      try {
+        const termSessionId = teacherTermOptions.find(term => term.id === teacherTermId)?.session_id;
+        const classStudents = teacherRoster.filter(row => !termSessionId || row.session_id === termSessionId);
+        const subjectLists = await Promise.all(classStudents.map(async row => {
+          const { data, error } = await supabase.rpc('teacher_get_student_subjects', { target_enrollment_id: row.enrollment_id });
+          if (error) throw error;
+          return [row.enrollment_id, data || []];
+        }));
+        const subjectsByStudent = Object.fromEntries(subjectLists);
+        const subjectMap = new Map();
+        subjectLists.forEach(([, subjects]) => subjects.forEach(subject => subjectMap.set(subject.subject_id, subject.subject_name)));
+        const columns = [...subjectMap.entries()].map(([id, name]) => ({ id, name })).sort((a, b) => a.name.localeCompare(b.name));
+        const enrollmentIds = classStudents.map(row => row.enrollment_id);
+        let resultRows = [];
+        if (enrollmentIds.length) {
+          const { data, error } = await supabase.from('results')
+            .select('enrollment_id,subject_id,ca_score,exam_score,status')
+            .eq('term_id', teacherTermId).in('enrollment_id', enrollmentIds);
+          if (error) throw error;
+          resultRows = data || [];
+        }
+        const scoreMap = new Map(resultRows.map(result => [`${result.enrollment_id}:${result.subject_id}`, result]));
+        const matrix = classStudents.map(student => {
+          const offered = (subjectsByStudent[student.enrollment_id] || []).map(subject => subject.subject_id);
+          const scores = {};
+          offered.forEach(subjectId => { scores[subjectId] = scoreMap.get(`${student.enrollment_id}:${subjectId}`) || null; });
+          return { ...student, offeredSubjectIds: offered, scores };
+        });
+        if (active) {
+          setTeacherClassSubjectColumns(columns);
+          setTeacherClassScoreRows(matrix);
+        }
+      } catch (error) {
+        if (active) setTeacherWorkspaceNotice(error?.message || 'Could not load the class score sheet.');
+      } finally {
+        if (active) setTeacherClassScoresBusy(false);
+      }
+    })();
+    return () => { active = false; };
+  }, [profile?.id, section, teacherTermId, teacherTermOptions, teacherRoster]);
 
   async function loadAcademicData() {
     if (!supabase) return;
@@ -994,7 +1048,10 @@ export default function App() {
               <div className="admin-panel">
                 <div className="panel-heading"><div><h2>My class results</h2><p>Choose a student to enter or update their subject scores.</p></div><button className="refresh-button" type="button" onClick={()=>loadTeacherWorkspace()} disabled={teacherWorkspaceBusy}><RefreshCw size={16}/> Refresh</button></div>
                 <div className="stacked-admin-form"><label>Term<select value={teacherTermId} onChange={e=>setTeacherTermId(e.target.value)}><option value="">Select term</option>{teacherTermOptions.map(t=><option key={t.id} value={t.id}>{t.name}</option>)}</select></label></div>
-                {teacherRoster.length>0&&<div className="results-roster-table"><table><thead><tr><th>Student</th><th>Class</th><th>Admission no.</th><th>Action</th></tr></thead><tbody>{teacherRoster.filter(x=>!teacherTermId||x.session_id===teacherTermOptions.find(t=>t.id===teacherTermId)?.session_id).map(row=><tr key={row.enrollment_id} className={teacherStudentId===row.enrollment_id?'selected-result-row':''}><td>{row.student_name}</td><td>{row.class_name}</td><td>{row.admission_number||'—'}</td><td><button className="refresh-button" type="button" onClick={async()=>{await loadTeacherWorkspace(row.enrollment_id);setTeacherScoreSubjectId('');setTeacherScoreForm({ca:'',exam:''});}}>Open</button></td></tr>)}</tbody></table></div>}
+                {teacherRoster.length>0&&<div className="class-score-sheet">
+                  <div className="score-sheet-heading"><div><h3>Class score sheet</h3><p>Each row is one student. Subject cells show CA, Exam and Total.</p></div><span>{teacherClassScoreRows.length} students</span></div>
+                  {teacherClassScoresBusy ? <p className="empty-state">Loading class scores…</p> : teacherClassScoreRows.length ? <div className="results-roster-table score-sheet-scroll"><table className="score-matrix"><thead><tr><th className="student-name-column">Student</th><th>Admission no.</th>{teacherClassSubjectColumns.map(subject=><th key={subject.id}>{subject.name}<small>CA / Exam / Total</small></th>)}</tr></thead><tbody>{teacherClassScoreRows.map(row=><tr key={row.enrollment_id} className={teacherStudentId===row.enrollment_id?'selected-result-row':''} onClick={async()=>{await loadTeacherWorkspace(row.enrollment_id);setTeacherScoreSubjectId('');setTeacherScoreForm({ca:'',exam:''});}}><td className="student-name-column"><button className="student-row-link" type="button" onClick={async event=>{event.stopPropagation();await loadTeacherWorkspace(row.enrollment_id);setTeacherScoreSubjectId('');setTeacherScoreForm({ca:'',exam:''});}}>{row.student_name}</button></td><td>{row.admission_number||'—'}</td>{teacherClassSubjectColumns.map(subject=>{const result=row.scores[subject.id];const offered=row.offeredSubjectIds.includes(subject.id);if(!offered)return <td key={subject.id} className="not-offered-cell">—</td>;if(!result)return <td key={subject.id} className="pending-score-cell">—</td>;const ca=result.ca_score;const exam=result.exam_score;const total=ca!==null&&ca!==undefined&&exam!==null&&exam!==undefined?Number(ca)+Number(exam):null;return <td key={subject.id}><span className="score-cell-values">{ca??'–'} / {exam??'–'} / <strong>{total===null?'–':total}</strong></span></td>;})}</tr>)}</tbody></table></div> : <p className="empty-state">No students are available for this term.</p>}
+                </div>}
                 {teacherStudentId&&teacherRoster.some(x=>x.enrollment_id===teacherStudentId)&&<div className="admin-panel result-detail-panel">
                   <div className="panel-heading"><div><h2>{teacherRoster.find(x=>x.enrollment_id===teacherStudentId)?.student_name}</h2><p>{teacherRoster.find(x=>x.enrollment_id===teacherStudentId)?.class_name}</p></div><button className="refresh-button" type="button" onClick={()=>setTeacherStudentId('')}>Back to class list</button></div>
                   <div className="stacked-admin-form"><label>Subject<select value={teacherScoreSubjectId} onChange={async e=>{const id=e.target.value;setTeacherScoreSubjectId(id);setTeacherScoreForm({ca:'',exam:''});if(!id||!teacherTermId)return;const {data,error}=await supabase.from('results').select('ca_score,exam_score').eq('enrollment_id',teacherStudentId).eq('subject_id',id).eq('term_id',teacherTermId).maybeSingle();if(error){setTeacherWorkspaceNotice(error.message);return;}setTeacherScoreForm({ca:data?.ca_score??'',exam:data?.exam_score??''});}}><option value="">Select subject</option>{teacherSubjectOptions.filter(x=>teacherSelectedSubjects.includes(x.id)).map(x=><option key={x.id} value={x.id}>{x.name}</option>)}</select></label>
