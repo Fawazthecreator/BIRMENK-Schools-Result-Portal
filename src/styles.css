@@ -319,11 +319,13 @@ button { cursor: pointer; }
   html::before, html::after, body::before, body::after { display:none !important; content:none !important; }
   body { color:#27352e !important; -webkit-print-color-adjust:exact !important; print-color-adjust:exact !important; }
   body * { visibility:hidden !important; display:none !important; }
+  #root, .portal-page, .portal-content, .admin-panel { display:contents !important; }
   .student-print-sheet, .student-print-sheet * { visibility:visible !important; }
+  .student-print-sheet { display:flex !important; }
   .student-print-sheet * { display:revert !important; }
   .student-print-sheet {
-    position:absolute !important; top:0 !important; left:0 !important; right:0 !important;
-    display:flex !important; flex-direction:column !important; position:relative !important;
+    position:relative !important; top:auto !important; left:auto !important; right:auto !important;
+    flex-direction:column !important;
     width:100% !important; min-height:0 !important; height:auto !important; box-sizing:border-box !important;
     margin:0 !important; padding:6mm !important; overflow:visible !important;
     border:2px solid #185b3c !important; border-radius:12px !important;
