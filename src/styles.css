@@ -321,9 +321,9 @@ button { cursor: pointer; }
   .portal-page, .portal-content, .admin-panel { visibility:visible !important; overflow:visible !important; }
   .student-print-sheet { display:block !important; visibility:visible !important; position:fixed; top:0; left:0; z-index:999999; width:100%; min-height:100vh; margin:0; padding:0; color:#17251d; background:#fff; font-family:Arial,sans-serif; font-size:10pt; }
   .portal-header, .student-print-trigger { display:none !important; }
-  .print-school-header { display:flex; align-items:center; gap:15px; padding:0 0 12px; border-bottom:3px double #176f45; }
-  .print-school-crest { display:grid; place-items:center; width:76px; height:76px; flex:0 0 76px; border:3px solid #176f45; border-radius:50%; color:#176f45; font:bold 24px Georgia,serif; }
-  .print-school-heading { flex:1; text-align:center; }
+  .print-school-header { display:flex; flex-direction:column; align-items:center; gap:8px; padding:0 0 12px; border-bottom:3px double #176f45; text-align:center; }
+  .print-school-crest { display:grid; place-items:center; width:76px; height:76px; flex:0 0 76px; border:3px solid #176f45; border-radius:50%; color:#176f45; font:bold 24px Georgia,serif; margin:0 auto; }
+  .print-school-heading { width:100%; text-align:center; }
   .print-school-heading h1 { margin:0 0 5px; color:#176f45; font:bold 21px Georgia,serif; letter-spacing:1px; }
   .print-school-heading p { margin:3px 0; font-size:8.5pt; line-height:1.35; }
   .print-report-title { display:flex; justify-content:space-between; align-items:center; gap:12px; margin:15px 0 10px; padding:9px 11px; background:#eef5ef !important; border:1px solid #b8cdbd; }
@@ -340,10 +340,8 @@ button { cursor: pointer; }
   .print-assessments ul { margin:0; padding-left:17px; columns:2; }
   .print-assessments li { margin:3px 0; font-size:8.5pt; }
   .print-remarks { margin-top:10px; padding-top:8px; border-top:1px solid #aab7ad; }
-  .print-signatures { display:grid; grid-template-columns:1fr 1fr 1fr; align-items:end; gap:20px; margin-top:35px; }
-  .print-signatures > div:not(.print-stamp-area) { min-height:42px; border-bottom:1px solid #59665d; }
-  .print-signatures span { display:block; margin-top:45px; font-size:8pt; text-align:center; }
-  .print-stamp-area { min-height:90px; border:1px dashed #7b887e; display:flex; align-items:center; justify-content:center; }
-  .print-stamp-area span { margin:0; color:#69766c; font-size:8pt; }
+  .print-stamp-footer { display:flex; justify-content:flex-end; margin-top:24px; }
+  .print-stamp-area { width:150px; height:90px; border:1px dashed #7b887e; display:flex; align-items:center; justify-content:center; }
+  .print-stamp-area span { margin:0; color:#69766c; font-size:8pt; text-align:center; }
   * { -webkit-print-color-adjust:exact; print-color-adjust:exact; }
 }
