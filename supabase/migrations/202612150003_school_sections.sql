@@ -14,3 +14,10 @@ set school_section = case
   when upper(name) like 'JSS%' or upper(name) like 'J.S.S%' then 'junior'
   else school_section
 end;
+
+-- A subject such as Mathematics may exist in more than one school section.
+alter table public.subjects
+  drop constraint if exists subjects_name_key;
+
+create unique index if not exists subjects_name_section_key
+  on public.subjects (lower(name), school_section);
