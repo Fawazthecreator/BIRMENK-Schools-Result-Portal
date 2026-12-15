@@ -273,3 +273,38 @@ button { cursor: pointer; }
   .score-matrix .student-name-column { min-width:150px; }
   .score-matrix th,.score-matrix td { min-width:105px; padding:10px 8px; }
 }
+
+
+/* Student portal dashboard and report card */
+.student-welcome-panel { display:flex; justify-content:space-between; align-items:center; gap:18px; margin:22px 0 15px; padding:22px; border-radius:16px; color:#fff; background:linear-gradient(120deg,#176f45,#23945b); }
+.student-panel-label { color:#d2f1df; font-size:10px; font-weight:800; letter-spacing:.14em; }
+.student-welcome-panel h2 { margin:7px 0 3px; color:#fff; font:800 23px Manrope,sans-serif; }
+.student-welcome-panel p { margin:0; color:#e0f3e7; font-size:12px; }
+.student-panel-mark { display:grid; place-items:center; width:54px; height:54px; flex:0 0 auto; border:1px solid rgba(255,255,255,.25); border-radius:15px; background:rgba(255,255,255,.13); }
+.student-quick-stats { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:10px; margin:0 0 18px; }
+.student-quick-stats article,.student-attendance-grid article { min-width:0; display:grid; gap:7px; padding:14px; border:1px solid #e3ebe5; border-radius:11px; background:#fff; }
+.student-quick-stats span,.student-attendance-grid span { color:#788797; font-size:10px; font-weight:600; }
+.student-quick-stats strong,.student-attendance-grid strong { overflow-wrap:anywhere; color:#176f45; font:700 14px Manrope,sans-serif; }
+.student-portal-grid { margin-top:16px; }
+.student-announcements { margin-top:18px; }
+.student-announcements h2,.student-report-details h2 { margin:0 0 12px; font:700 16px Manrope,sans-serif; }
+.student-announcements article { padding:12px 0; border-top:1px solid #edf1ee; }
+.student-announcements article strong { color:#203246; font-size:13px; }
+.student-announcements article p { margin:6px 0 0; color:#657586; font-size:12px; line-height:1.6; white-space:pre-wrap; }
+.student-code-unlock { margin:20px 0; padding:16px; border:1px solid #dcebe1; border-radius:12px; background:#f7fbf8; }
+.student-code-unlock h3,.student-report-details h3 { margin:0 0 7px; color:#263d31; font:700 14px Manrope,sans-serif; }
+.student-code-unlock p { margin:0 0 13px; color:#718092; font-size:12px; line-height:1.6; }
+.student-code-unlock label { display:grid; gap:7px; color:#29394b; font-size:12px; font-weight:700; }
+.student-code-unlock input { width:100%; min-height:45px; padding:0 12px; border:1px solid #dce3e8; border-radius:9px; font:inherit; font-size:13px; text-transform:uppercase; }
+.student-code-unlock .submit-button { width:100%; }
+.student-report-details { margin-top:20px; padding-top:18px; border-top:1px solid #e8eee9; }
+.student-attendance-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px; margin:12px 0 18px; }
+.student-report-details h3 { margin-top:17px; }
+.student-report-details ul { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px 18px; margin:8px 0; padding-left:18px; color:#596b7c; font-size:12px; }
+.student-report-details p { color:#596b7c; font-size:12px; line-height:1.6; }
+@media(max-width:560px) {
+  .student-quick-stats { grid-template-columns:1fr 1fr; }
+  .student-quick-stats article:last-child { grid-column:1/-1; }
+  .student-welcome-panel { padding:18px; }
+  .student-report-details ul { grid-template-columns:1fr; }
+}
