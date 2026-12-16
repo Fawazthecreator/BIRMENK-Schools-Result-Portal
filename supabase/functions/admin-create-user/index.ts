@@ -54,17 +54,46 @@ Deno.serve(async (req) => {
     const body = await req.json();
     const fullName = String(body.full_name ?? "").trim();
     const email = String(body.email ?? "").trim().toLowerCase();
-    const password = String(body.password ?? "");
+    const suppliedPassword = String(body.password ?? "");
     const role = String(body.role ?? "");
-    const admissionNumber = body.admission_number ? String(body.admission_number).trim() : null;
-    const staffNumber = body.staff_number ? String(body.staff_number).trim() : null;
 
-    if (!fullName || !email || !password || !["student", "teacher", "admin"].includes(role)) {
-      return reply({ error: "Enter a name, email, password and valid account type." }, 400);
+    if (!fullName || !email || !["student", "teacher", "admin"].includes(role)) {
+      return reply({ error: "Enter a name, email and valid account type." }, 400);
     }
-    if (password.length < 8) return reply({ error: "The temporary password must be at least 8 characters." }, 400);
-    if (role === "student" && staffNumber) return reply({ error: "A student account cannot have a staff number." }, 400);
-    if (role === "teacher" && admissionNumber) return reply({ error: "A teacher account cannot have an admission number." }, 400);
+
+    let password = suppliedPassword;
+    let admissionNumber: string | null = null;
+    let staffNumber: string | null = null;
+    let temporaryPassword: string | null = null;
+
+    if (role === "student") {
+      const nameParts = fullName.split(/\\s+/).filter(Boolean);
+      const surname = nameParts[nameParts.length - 1] ?? "";
+      if (surname.length < 4) {
+        return reply({ error: "The student's surname must contain at least four characters to create the requested temporary password." }, 400);
+      }
+      temporaryPassword = surname + "1234";
+      password = temporaryPassword;
+      const { data: identifier, error: identifierError } = await adminClient.rpc("admin_allocate_account_identifier", { target_role: "student" });
+      if (identifierError || !identifier) {
+        console.error("[admin-create-user] Student identifier generation failed:", identifierError?.message);
+        return reply({ error: "Could not generate the student admission number. Apply the latest account identifier database migration and try again." }, 500);
+      }
+      admissionNumber = String(identifier);
+    } else if (role === "teacher") {
+      if (!suppliedPassword || suppliedPassword.length < 8) {
+        return reply({ error: "Enter a temporary password of at least 8 characters for the teacher." }, 400);
+      }
+      password = suppliedPassword;
+      const { data: identifier, error: identifierError } = await adminClient.rpc("admin_allocate_account_identifier", { target_role: "teacher" });
+      if (identifierError || !identifier) {
+        console.error("[admin-create-user] Staff identifier generation failed:", identifierError?.message);
+        return reply({ error: "Could not generate the staff number. Apply the latest account identifier database migration and try again." }, 500);
+      }
+      staffNumber = String(identifier);
+    } else if (!suppliedPassword || suppliedPassword.length < 8) {
+      return reply({ error: "Enter a temporary password of at least 8 characters for the administrator." }, 400);
+    }
 
     console.log("[admin-create-user] Starting Auth user creation");
     const { data: created, error: createError } = await adminClient.auth.admin.createUser({
@@ -99,7 +128,7 @@ Deno.serve(async (req) => {
     }
 
     console.log("[admin-create-user] Account creation completed successfully");
-    return reply({ id: created.user.id, full_name: fullName, email, role }, 200);
+    return reply({ id: created.user.id, full_name: fullName, email, role, admission_number: admissionNumber, staff_number: staffNumber, temporary_password: temporaryPassword }, 200);
   } catch (error) {
     console.error("[admin-create-user] Unexpected error:", error instanceof Error ? error.message : String(error));
     return reply({ error: "Unexpected server error while creating the account. Check the function logs." }, 500);
