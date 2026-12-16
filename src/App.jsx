@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Printer, GraduationCap, Eye, EyeOff, ArrowRight, ShieldCheck, LogOut, Users, BookOpen, ClipboardList, KeyRound, ArrowLeft, UserPlus, RefreshCw, UserX, Trash2 } from 'lucide-react';
+import { Printer, Eye, EyeOff, ArrowRight, ShieldCheck, LogOut, Users, BookOpen, ClipboardList, KeyRound, ArrowLeft, UserPlus, RefreshCw, UserX, Trash2 } from 'lucide-react';
 import { supabase } from './lib/supabase';
 
 const roles = ['Student', 'Teacher', 'Admin'];
@@ -1203,7 +1203,7 @@ export default function App() {
             {isStudent ? <>
               <div className="student-welcome-panel">
                 <div><span className="student-panel-label">STUDENT ACCOUNT</span><h2>{displayName}</h2><p>{profile.admission_number || 'Admission number not added'}</p></div>
-                <div className="student-panel-mark"><GraduationCap size={28}/></div>
+                <div className="student-panel-mark"><img src="/birmenk-logo.PNG" alt="BIRMENK Schools crest" /></div>
               </div>
               <div className="student-quick-stats">
                 <article><span>Class</span><strong>{studentEnrollment?.class_name || '—'}</strong></article>
@@ -1243,7 +1243,7 @@ export default function App() {
                 {studentReportCard && <button className="submit-button student-print-trigger" type="button" onClick={() => window.print()}><Printer size={17}/> Print report card</button>}
                 {studentReportCard && <section className="student-print-sheet">
                   <header className="print-school-header">
-                    <div className="print-school-crest" aria-label="BIRMENK Schools logo placeholder">BS</div>
+                    <div className="print-school-crest"><img src="/birmenk-logo.PNG" alt="BIRMENK Schools crest" /></div>
                     <div className="print-school-heading">
                       <h1>BIRMENK SCHOOLS</h1>
                       <p>{/creche|nursery|primary|basic/i.test(studentEnrollment?.class_name || '') ? 'Funmi Precious Street, Victory Estate, Econet Bus Stop, Off Lafenwa Itele, Ota, Ogun State.' : 'Deacon Babalola Street, Victory Estate, Off Lafenwa/Itele Road, Econet Bus Stop, Ayetoro Itele, Ota, Ogun State.'}</p>
@@ -1488,7 +1488,7 @@ export default function App() {
   return (
     <main className="login-page">
       <div className="photo-backdrop" aria-hidden="true"><div className="login-photo login-photo-one" /><div className="login-photo login-photo-two" /><div className="campus-shape shape-one" /><div className="campus-shape shape-two" /><div className="campus-shape shape-three" /></div>
-      <header className="topbar"><div className="brand-mark"><GraduationCap size={25} /></div><div className="brand-copy"><span className="brand-name">BIRMENK SCHOOLS</span><span className="brand-subtitle">RESULTS PORTAL</span></div></header>
+      <header className="topbar"><div className="brand-mark"><img className="school-logo" src="/birmenk-logo.PNG" alt="BIRMENK Schools logo" /></div><div className="brand-copy"><span className="brand-name">BIRMENK SCHOOLS</span><span className="brand-subtitle">RESULTS PORTAL</span></div></header>
       <section className="login-layout">
         <div className="welcome-copy"><span className="eyebrow"><span /> YOUR LEARNING JOURNEY, CLEARLY TRACKED</span><h1>Every result tells a story.</h1><p>Welcome to the BIRMENK Schools Results Portal. Sign in to access academic progress, performance and school updates.</p><div className="trust-note"><ShieldCheck size={17} /> A secure portal for the BIRMENK school community</div></div>
         <section className="login-card">
