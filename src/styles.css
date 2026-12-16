@@ -32,6 +32,29 @@ button { cursor: pointer; }
     radial-gradient(ellipse at 15% 78%, rgba(29, 105, 87, .42), transparent 34%),
     linear-gradient(130deg, #102c47 0%, #1d4a57 48%, #10263e 100%);
 }
+.login-photo {
+  position: absolute;
+  inset: 0;
+  background-size: cover;
+  background-position: center;
+  opacity: 0;
+  animation: login-photo-cycle 16s infinite;
+}
+.login-photo-one { background-image: url('/login-students-1.jpg'); }
+.login-photo-two { background-image: url('/login-students-2.jpg'); animation-delay: -8s; }
+@keyframes login-photo-cycle {
+  0%, 44% { opacity: 1; }
+  50%, 94% { opacity: 0; }
+  100% { opacity: 1; }
+}
+.school-logo {
+  display: block;
+  width: 100%;
+  height: 100%;
+  padding: 4px;
+  object-fit: contain;
+  border-radius: inherit;
+}
 .photo-backdrop::after {
   content: '';
   position: absolute;
