@@ -1154,10 +1154,8 @@ export default function App() {
         body: {
           full_name: userForm.full_name.trim(),
           email: userForm.email.trim(),
-          password: userForm.password,
+          password: userForm.role === 'student' ? '' : userForm.password,
           role: userForm.role,
-          admission_number: userForm.role === 'student' ? userForm.admission_number.trim() : null,
-          staff_number: userForm.role === 'teacher' ? userForm.staff_number.trim() : null,
         },
       });
 
@@ -1168,7 +1166,12 @@ export default function App() {
         return;
       }
 
-      setUserNotice(`Account created for ${data.full_name}.`);
+      const accountDetails = [
+        data.admission_number ? `Admission number: ${data.admission_number}` : '',
+        data.staff_number ? `Staff number: ${data.staff_number}` : '',
+        data.temporary_password ? `Temporary password: ${data.temporary_password}` : ''
+      ].filter(Boolean).join(' · ');
+      setUserNotice(`Account created for ${data.full_name}.${accountDetails ? ` ${accountDetails}` : ''}`);
       setUserForm({ full_name: '', email: '', password: '', role: 'student', admission_number: '', staff_number: '' });
       await loadUsers();
     } catch (error) {
@@ -1397,9 +1400,8 @@ export default function App() {
               <form className="admin-form" onSubmit={createSchoolUser}>
                 <label>Full name<input value={userForm.full_name} onChange={e => setUserForm({...userForm, full_name:e.target.value})} required placeholder="Enter full name" /></label>
                 <label>Email address<input type="email" value={userForm.email} onChange={e => setUserForm({...userForm, email:e.target.value})} required placeholder="name@example.com" /></label>
-                <label>Temporary password<input type="password" minLength={8} value={userForm.password} onChange={e => setUserForm({...userForm, password:e.target.value})} required placeholder="At least 8 characters" /></label>
-                <label>Account type<select value={userForm.role} onChange={e => setUserForm({...userForm, role:e.target.value})}><option value="student">Student</option><option value="teacher">Teacher</option><option value="admin">Administrator</option></select></label>
-                {userForm.role === 'student' ? <label>Admission number<input value={userForm.admission_number} onChange={e => setUserForm({...userForm, admission_number:e.target.value})} placeholder="Optional" /></label> : userForm.role === 'teacher' ? <label>Staff number<input value={userForm.staff_number} onChange={e => setUserForm({...userForm, staff_number:e.target.value})} placeholder="Optional" /></label> : <p className="admin-role-note">Administrator accounts can manage the entire school portal.</p>}
+                <label>Account type<select value={userForm.role} onChange={e => setUserForm({...userForm, role:e.target.value, password:''})}><option value="student">Student</option><option value="teacher">Teacher</option><option value="admin">Administrator</option></select></label>
+                {userForm.role === 'student' ? <p className="admin-role-note">Admission number will be generated automatically. Temporary password will be the student's surname followed by 1234 (for example, Adebayo1234). Share it privately and have the student change it after signing in.</p> : userForm.role === 'teacher' ? <><p className="admin-role-note">Staff number will be generated automatically in the format BMS-STAFF-YYYY-###.</p><label>Temporary password<input type="password" minLength={8} value={userForm.password} onChange={e => setUserForm({...userForm, password:e.target.value})} required placeholder="At least 8 characters" /></label></> : <><p className="admin-role-note">Administrator accounts can manage the entire school portal.</p><label>Temporary password<input type="password" minLength={8} value={userForm.password} onChange={e => setUserForm({...userForm, password:e.target.value})} required placeholder="At least 8 characters" /></label></>}
                 <button className="submit-button" type="submit" disabled={userBusy}>{userBusy ? 'Creating account…' : 'Create account'} <UserPlus size={17} /></button>
               </form>
               {userNotice && <p className="notice" role="status">{userNotice}</p>}
