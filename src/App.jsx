@@ -819,7 +819,7 @@ export default function App() {
     printWindow.document.write(`<!doctype html><html><head><meta charset="utf-8"><title>Student Result Access Codes</title>
       <style>
         body{font-family:Arial,sans-serif;padding:28px;color:#172033}
-        h1{font-size:20px;margin:0 0 8px;text-align:center}
+        .school-crest{display:block;width:58px;height:58px;object-fit:contain;margin:0 auto 8px}\n        h1{font-size:20px;margin:0 0 8px;text-align:center}
         .meta{text-align:center;margin:0 0 22px;color:#4b5563;font-size:12px}
         table{width:100%;border-collapse:collapse;font-size:12px}
         th,td{border:1px solid #cbd5e1;padding:9px;text-align:left}
