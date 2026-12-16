@@ -66,33 +66,39 @@ Deno.serve(async (req) => {
     let staffNumber: string | null = null;
     let temporaryPassword: string | null = null;
 
-    if (role === "student") {
-      const nameParts = fullName.split(/\\s+/).filter(Boolean);
+    if (role === "student" || role === "teacher") {
+      const nameParts = fullName.split(/\s+/).filter(Boolean);
       const surname = nameParts[nameParts.length - 1] ?? "";
       if (surname.length < 4) {
-        return reply({ error: "The student's surname must contain at least four characters to create the requested temporary password." }, 400);
+        return reply({ error: "The surname must contain at least four characters to create the requested temporary password." }, 400);
       }
+
       temporaryPassword = surname + "1234";
       password = temporaryPassword;
-      const { data: identifier, error: identifierError } = await adminClient.rpc("admin_allocate_account_identifier", { target_role: "student" });
-      if (identifierError || !identifier) {
-        console.error("[admin-create-user] Student identifier generation failed:", identifierError?.message);
-        return reply({ error: "Could not generate the student admission number. Apply the latest account identifier database migration and try again." }, 500);
+
+      if (role === "student") {
+        const { data: identifier, error: identifierError } = await adminClient.rpc(
+          "admin_allocate_account_identifier",
+          { p_target_role: "student" },
+        );
+        if (identifierError || !identifier) {
+          console.error("[admin-create-user] Student identifier generation failed:", identifierError?.message);
+          return reply({ error: "Could not generate the student admission number. Check the account identifier database function and try again." }, 500);
+        }
+        admissionNumber = String(identifier);
+      } else {
+        const { data: identifier, error: identifierError } = await adminClient.rpc(
+          "admin_allocate_account_identifier",
+          { p_target_role: "teacher" },
+        );
+        if (identifierError || !identifier) {
+          console.error("[admin-create-user] Staff identifier generation failed:", identifierError?.message);
+          return reply({ error: "Could not generate the staff number. Check the account identifier database function and try again." }, 500);
+        }
+        staffNumber = String(identifier);
       }
-      admissionNumber = String(identifier);
-    } else if (role === "teacher") {
-      if (!suppliedPassword || suppliedPassword.length < 8) {
-        return reply({ error: "Enter a temporary password of at least 8 characters for the teacher." }, 400);
-      }
-      password = suppliedPassword;
-      const { data: identifier, error: identifierError } = await adminClient.rpc("admin_allocate_account_identifier", { target_role: "teacher" });
-      if (identifierError || !identifier) {
-        console.error("[admin-create-user] Staff identifier generation failed:", identifierError?.message);
-        return reply({ error: "Could not generate the staff number. Apply the latest account identifier database migration and try again." }, 500);
-      }
-      staffNumber = String(identifier);
     } else if (!suppliedPassword || suppliedPassword.length < 8) {
-      return reply({ error: "Enter a temporary password of at least 8 characters for the administrator." }, 400);
+      return reply({ error: "Enter a password of at least 8 characters for the administrator." }, 400);
     }
 
     console.log("[admin-create-user] Starting Auth user creation");
@@ -128,7 +134,15 @@ Deno.serve(async (req) => {
     }
 
     console.log("[admin-create-user] Account creation completed successfully");
-    return reply({ id: created.user.id, full_name: fullName, email, role, admission_number: admissionNumber, staff_number: staffNumber, temporary_password: temporaryPassword }, 200);
+    return reply({
+      id: created.user.id,
+      full_name: fullName,
+      email,
+      role,
+      admission_number: admissionNumber,
+      staff_number: staffNumber,
+      temporary_password: temporaryPassword,
+    }, 200);
   } catch (error) {
     console.error("[admin-create-user] Unexpected error:", error instanceof Error ? error.message : String(error));
     return reply({ error: "Unexpected server error while creating the account. Check the function logs." }, 500);
