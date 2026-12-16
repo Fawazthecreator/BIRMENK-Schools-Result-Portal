@@ -1163,7 +1163,7 @@ export default function App() {
     return (
       <main className="portal-page">
         <header className="portal-header">
-          <div className="brand-mark"><GraduationCap size={25} /></div>
+          <div className="brand-mark"><img className="school-logo" src="/birmenk-logo.PNG" alt="BIRMENK Schools logo" /></div>
           <div className="brand-copy"><span className="brand-name">BIRMENK SCHOOLS</span><span className="brand-subtitle">RESULTS PORTAL</span></div>
           <button className="signout-button" onClick={handleSignOut}><LogOut size={16} /> Sign out</button>
         </header>
@@ -1459,12 +1459,12 @@ export default function App() {
 
   return (
     <main className="login-page">
-      <div className="photo-backdrop" aria-hidden="true"><div className="campus-shape shape-one" /><div className="campus-shape shape-two" /><div className="campus-shape shape-three" /></div>
+      <div className="photo-backdrop" aria-hidden="true"><div className="login-photo login-photo-one" /><div className="login-photo login-photo-two" /><div className="campus-shape shape-one" /><div className="campus-shape shape-two" /><div className="campus-shape shape-three" /></div>
       <header className="topbar"><div className="brand-mark"><GraduationCap size={25} /></div><div className="brand-copy"><span className="brand-name">BIRMENK SCHOOLS</span><span className="brand-subtitle">RESULTS PORTAL</span></div></header>
       <section className="login-layout">
         <div className="welcome-copy"><span className="eyebrow"><span /> YOUR LEARNING JOURNEY, CLEARLY TRACKED</span><h1>Every result tells a story.</h1><p>Welcome to the BIRMENK Schools Results Portal. Sign in to access academic progress, performance and school updates.</p><div className="trust-note"><ShieldCheck size={17} /> A secure portal for the BIRMENK school community</div></div>
         <section className="login-card">
-          <div className="card-emblem"><GraduationCap size={27} /></div><div className="card-heading"><h2>Welcome back</h2><p>Sign in to continue to your account</p></div>
+          <div className="card-emblem"><img className="school-logo" src="/birmenk-logo.PNG" alt="BIRMENK Schools logo" /></div><div className="card-heading"><h2>Welcome back</h2><p>Sign in to continue to your account</p></div>
           <div className="role-switch" aria-label="Choose account type">{roles.map(item => <button key={item} type="button" className={role === item ? 'role active' : 'role'} onClick={() => { setRole(item); setNotice(''); }}>{item}</button>)}</div>
           <form onSubmit={handleSubmit}><label htmlFor="email">Email address</label><input id="email" type="email" autoComplete="username" placeholder="Enter your email address" value={email} onChange={e => setEmail(e.target.value)} required />
             <div className="password-label"><label htmlFor="password">Password</label><button className="text-button" type="button" onClick={() => setNotice('Password recovery will be enabled in the next authentication update.')}>Forgot password?</button></div>
