@@ -12,6 +12,7 @@ export const supabase = supabaseUrl && supabasePublishableKey
       auth: {
         autoRefreshToken: true,
         persistSession: true,
+        storage: window.sessionStorage,
         detectSessionInUrl: true,
       },
     })
