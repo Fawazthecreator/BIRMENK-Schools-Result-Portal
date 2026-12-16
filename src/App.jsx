@@ -156,6 +156,34 @@ export default function App() {
     return () => { active = false; listener.subscription.unsubscribe(); };
   }, []);
 
+  // Sign out after 15 minutes without activity.
+  useEffect(() => {
+    if (!supabase || !profile) return undefined;
+    const idleLimit = 15 * 60 * 1000;
+    let timeoutId;
+
+    const signOutForInactivity = async () => {
+      await supabase.auth.signOut();
+      setProfile(null);
+      setSection('home');
+      setNotice('You were signed out because of 15 minutes of inactivity. Please sign in again.');
+    };
+
+    const resetIdleTimer = () => {
+      window.clearTimeout(timeoutId);
+      timeoutId = window.setTimeout(signOutForInactivity, idleLimit);
+    };
+
+    const activityEvents = ['pointerdown', 'keydown', 'touchstart', 'scroll'];
+    activityEvents.forEach(eventName => window.addEventListener(eventName, resetIdleTimer, { passive: true }));
+    resetIdleTimer();
+
+    return () => {
+      window.clearTimeout(timeoutId);
+      activityEvents.forEach(eventName => window.removeEventListener(eventName, resetIdleTimer));
+    };
+  }, [profile?.id]);
+
   async function handleSubmit(event) {
     event.preventDefault(); setNotice('');
     if (!supabase) { setNotice('Supabase is not configured. Check the Vercel environment variables.'); return; }
