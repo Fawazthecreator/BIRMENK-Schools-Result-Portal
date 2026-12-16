@@ -274,14 +274,27 @@ export default function App() {
     setStudentResultsUnlocked(false); setStudentUnlockedResults([]); setStudentAccessCode('');
     setStudentReportCard(null);
     try {
-      const [{ data: caRows, error: caError }, { data: reportRows, error: reportError }] = await Promise.all([
+      const [
+        { data: caRows, error: caError },
+        { data: reportRows, error: reportError },
+        { data: unlockedRows, error: unlockError }
+      ] = await Promise.all([
         supabase.rpc('get_student_ca_results', { target_term_id: termId }),
-        supabase.rpc('student_get_published_report_card', { target_term_id: termId })
+        supabase.rpc('student_get_published_report_card', { target_term_id: termId }),
+        supabase.rpc('get_student_unlocked_results', { target_term_id: termId, submitted_code: null })
       ]);
       if (caError) throw caError;
       if (reportError) throw reportError;
+      if (unlockError && !unlockError.message?.includes('A result access code is required')) throw unlockError;
       setStudentCaResults(caRows || []);
       setStudentReportCard(reportRows?.[0] || null);
+      if (!unlockError) {
+        setStudentUnlockedResults(unlockedRows || []);
+        setStudentResultsUnlocked(true);
+      } else {
+        setStudentUnlockedResults([]);
+        setStudentResultsUnlocked(false);
+      }
     } catch (error) {
       setStudentCaResults([]);
       setStudentPortalNotice(error?.message || 'Could not load published results for this term.');
