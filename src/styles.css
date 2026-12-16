@@ -303,7 +303,8 @@ button { cursor: pointer; }
 .student-panel-label { color:#d2f1df; font-size:10px; font-weight:800; letter-spacing:.14em; }
 .student-welcome-panel h2 { margin:7px 0 3px; color:#fff; font:800 23px Manrope,sans-serif; }
 .student-welcome-panel p { margin:0; color:#e0f3e7; font-size:12px; }
-.student-panel-mark { display:grid; place-items:center; width:54px; height:54px; flex:0 0 auto; border:1px solid rgba(255,255,255,.25); border-radius:15px; background:rgba(255,255,255,.13); }
+.student-panel-mark { display:grid; place-items:center; width:58px; height:58px; flex:0 0 auto; overflow:hidden; border:1px solid rgba(255,255,255,.35); border-radius:15px; background:#fff; }
+.student-panel-mark img { display:block; width:100%; height:100%; padding:4px; object-fit:contain; }
 .student-quick-stats { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:10px; margin:0 0 18px; }
 .student-quick-stats article,.student-attendance-grid article { min-width:0; display:grid; gap:7px; padding:14px; border:1px solid #e3ebe5; border-radius:11px; background:#fff; }
 .student-quick-stats span,.student-attendance-grid span { color:#788797; font-size:10px; font-weight:600; }
@@ -357,7 +358,8 @@ button { cursor: pointer; }
   }
   .portal-header, .student-print-trigger { display:none !important; }
   .print-school-header { display:grid !important; grid-template-columns:1fr !important; justify-items:center !important; gap:3px !important; padding:0 0 6px !important; border-bottom:3px solid #185b3c !important; text-align:center !important; }
-  .print-school-crest { display:grid !important; place-items:center !important; width:43px !important; height:43px !important; margin:0 auto 2px !important; border:2px solid #185b3c !important; border-radius:50% !important; color:#185b3c !important; background:#eff7f1 !important; font:bold 17pt Georgia,serif !important; box-sizing:border-box !important; }
+  .print-school-crest { display:grid !important; place-items:center !important; width:52px !important; height:52px !important; margin:0 auto 2px !important; overflow:hidden !important; border:1px solid #d7e4db !important; border-radius:50% !important; background:#fff !important; box-sizing:border-box !important; }
+  .print-school-crest img { display:block !important; width:100% !important; height:100% !important; padding:3px !important; object-fit:contain !important; }
   .print-school-heading { min-width:0 !important; text-align:center !important; }
   .print-school-heading h1 { margin:0 0 2px !important; color:#185b3c !important; font:bold 18pt Georgia,'Times New Roman',serif !important; letter-spacing:1.1px !important; }
   .print-school-heading p { margin:1px 0 !important; color:#58675f !important; font-size:6.5pt !important; line-height:1.15 !important; }
