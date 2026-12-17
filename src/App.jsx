@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Printer, Eye, EyeOff, ArrowRight, ShieldCheck, LogOut, Users, BookOpen, ClipboardList, KeyRound, ArrowLeft, UserPlus, RefreshCw, UserX, Trash2 } from 'lucide-react';
+import { Printer, Eye, EyeOff, ArrowRight, ShieldCheck, LogOut, Users, BookOpen, ClipboardList, KeyRound, ArrowLeft, UserPlus, RefreshCw, UserX, Trash2, Menu } from 'lucide-react';
 import { supabase } from './lib/supabase';
 
 const roles = ['Student', 'Teacher', 'Admin'];
@@ -1545,14 +1545,19 @@ export default function App() {
               <div className="admin-panel">
                 <div className="panel-heading"><div><h2>Senior subject corrections</h2><p>Only administrators can change a student's saved department. Students cannot edit a saved choice themselves.</p></div><button className="refresh-button" type="button" onClick={loadSeniorSubjectCorrections} disabled={seniorCorrectionBusy}><RefreshCw size={16}/> Refresh</button></div>
                 {seniorCorrectionBusy && !seniorCorrectionRows.length && <p className="empty-state">Loading senior student selections…</p>}
-                {[...new Map(seniorCorrectionRows.map(row => [row.enrollment_id, row])).values()].map(row => <article className="admin-panel result-detail-panel" key={row.enrollment_id}>
-                  <div className="panel-heading"><div><h3>{row.student_name}</h3><p>{row.admission_number || 'No admission number'} · {row.class_name}</p></div><span className="role-chip">{row.department ? (seniorDepartments.find(item => item.value === row.department)?.label || row.department) : 'Not selected'}</span></div>
-                  <p className="panel-subtext">Currently selected: {seniorCorrectionRows.filter(item => item.enrollment_id === row.enrollment_id && item.is_selected).map(item => item.subject_name).join(', ') || 'No subjects saved yet.'}</p>
-                  <div className="stacked-admin-form">
-                    <label>Correct department<select value={seniorCorrectionDepartments[row.enrollment_id] || ''} onChange={event => setSeniorCorrectionDepartments(current => ({...current, [row.enrollment_id]: event.target.value}))}><option value="">Choose department</option>{seniorDepartments.map(dept => <option key={dept.value} value={dept.value}>{dept.label}</option>)}</select></label>
+                {[...new Map(seniorCorrectionRows.map(row => [row.enrollment_id, row])).values()].map(row => <details className="admin-panel result-detail-panel senior-correction-item" name="senior-student-corrections" key={row.enrollment_id}>
+                  <summary className="collapsible-heading senior-correction-summary">
+                    <span><strong>{row.student_name}</strong><small>{row.admission_number || 'No admission number'} · {row.class_name} · {row.department ? (seniorDepartments.find(item => item.value === row.department)?.label || row.department) : 'Department not selected'}</small></span>
+                    <span className="senior-correction-menu" aria-label="Open student correction menu"><Menu size={20}/></span>
+                  </summary>
+                  <div className="collapsible-content">
+                    <p className="panel-subtext"><strong>Currently selected subjects:</strong> {seniorCorrectionRows.filter(item => item.enrollment_id === row.enrollment_id && item.is_selected).map(item => item.subject_name).join(', ') || 'No subjects saved yet.'}</p>
+                    <div className="stacked-admin-form">
+                      <label>Correct department<select value={seniorCorrectionDepartments[row.enrollment_id] || ''} onChange={event => setSeniorCorrectionDepartments(current => ({...current, [row.enrollment_id]: event.target.value}))}><option value="">Choose department</option>{seniorDepartments.map(dept => <option key={dept.value} value={dept.value}>{dept.label}</option>)}</select></label>
+                    </div>
+                    <button className="submit-button" type="button" disabled={seniorCorrectionBusy || !seniorCorrectionDepartments[row.enrollment_id] || seniorCorrectionDepartments[row.enrollment_id] === row.department} onClick={() => correctSeniorStudentDepartment(row)}>Approve department correction</button>
                   </div>
-                  <button className="submit-button" type="button" disabled={seniorCorrectionBusy || !seniorCorrectionDepartments[row.enrollment_id] || seniorCorrectionDepartments[row.enrollment_id] === row.department} onClick={() => correctSeniorStudentDepartment(row)}>Approve department correction</button>
-                </article>)}
+                </details>)}
                 {!seniorCorrectionBusy && !seniorCorrectionRows.length && !seniorCorrectionNotice && <p className="empty-state">There are no senior student enrolments in the current academic session.</p>}
                 {seniorCorrectionNotice && <p className="notice" role="status">{seniorCorrectionNotice}</p>}
                 <p className="panel-subtext">The correction keeps compatible electives and any subjects with existing result records. Existing result rows are never deleted.</p>
