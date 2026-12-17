@@ -421,6 +421,17 @@ export default function App() {
     if (profile?.role === 'student' && studentTermId) loadStudentTermResults(studentTermId);
   }, [profile?.id, section, studentTermId]);
 
+  function mandatorySeniorSubjectIds(subjects, department) {
+    const requiredNames = ['mathematics', 'english language'];
+    if (department === 'science') requiredNames.push('physics', 'chemistry', 'biology');
+    if (department === 'arts') requiredNames.push('literature in english', 'government');
+    if (department === 'commercial') requiredNames.push('account', 'accounting', 'commerce');
+    return (subjects || []).filter(subject => {
+      const name = String(subject.name || '').trim().toLowerCase();
+      return requiredNames.includes(name);
+    }).map(subject => subject.id);
+  }
+
   async function loadTeacherWorkspace(preferredId = '') {
     if (!supabase) return;
     setTeacherWorkspaceBusy(true);
@@ -460,7 +471,9 @@ export default function App() {
       if (chosen.school_section === 'senior') {
         const { data: selected, error: selectedError } = await supabase.rpc('teacher_get_student_subjects', { target_enrollment_id: chosen.enrollment_id });
         if (selectedError) throw selectedError;
-        setTeacherSelectedSubjects((selected || []).map(x => x.subject_id));
+        const savedIds = (selected || []).map(x => x.subject_id);
+        const requiredIds = mandatorySeniorSubjectIds(subjects || [], chosen.department || '');
+        setTeacherSelectedSubjects([...new Set([...savedIds, ...requiredIds])]);
       } else {
         setTeacherSelectedSubjects((subjects || []).map(x => x.id));
       }
@@ -547,7 +560,7 @@ export default function App() {
     try {
       const { error } = await supabase.rpc('teacher_set_student_subjects', {
         target_enrollment_id: teacherStudentId,
-        target_subject_ids: teacherSelectedSubjects
+        target_subject_ids: [...new Set([...teacherSelectedSubjects, ...mandatorySeniorSubjectIds(teacherSubjectOptions, teacherDepartment)])]
       });
       if (error) throw error;
       setTeacherWorkspaceNotice("This student's subject combination has been saved.");
@@ -562,6 +575,7 @@ export default function App() {
   async function saveTeacherStudentDepartment(nextDepartment) {
     if (!teacherStudentId) return;
     setTeacherDepartment(nextDepartment);
+    setTeacherSelectedSubjects(current => [...new Set([...current, ...mandatorySeniorSubjectIds(teacherSubjectOptions, nextDepartment)])]);
     setTeacherWorkspaceBusy(true);
     setTeacherWorkspaceNotice('');
     try {
@@ -1283,7 +1297,7 @@ export default function App() {
               <div className="admin-panel student-announcements"><h2>School announcements</h2>{studentAnnouncements.length ? studentAnnouncements.map(item=><article key={item.id}><strong>{item.title}</strong><p>{item.body}</p></article>) : <p className="empty-state">There are no new announcements.</p>}</div>
             </> : <div className="portal-grid">
               {(isAdmin ? adminSections : [
-                { id: 'subjects', icon: BookOpen, title: 'Manage Student Subjects', description: 'View assigned classes and manage Senior Secondary subject combinations for SS1, SS2 and SS3 students.' },
+                { id: 'subjects', icon: BookOpen, title: 'Manage Student Subjects', description: 'Manage Senior Secondary subject combinations for SS1, SS2 and SS3 students in your assigned classes.' },
                 { id: 'results', icon: ClipboardList, title: 'Prepare Report Cards', description: 'Select a student, enter subject scores and complete their term report card.' },
               ]).map(({ id, icon: Icon, title, description }) => (
                 <button className="portal-tile portal-tile-button" key={id} onClick={() => setSection(id)}>
@@ -1498,7 +1512,7 @@ export default function App() {
                     {student.school_section === 'senior' ? <>
                       <label className="teacher-student-picker">Department<select value={teacherDepartment} onChange={e=>saveTeacherStudentDepartment(e.target.value)}><option value="">Choose department</option>{seniorDepartments.map(dept=><option key={dept.value} value={dept.value}>{dept.label}</option>)}</select></label>
                       <h3>Subjects this student actually offers</h3><p className="panel-subtext">Choose the exact subjects for this student. Other students in the same department can have different combinations.</p>
-                      <div className="subject-selection-list">{teacherSubjectOptions.map(subject=><label className="subject-selection-item" key={subject.id}><input type="checkbox" checked={teacherSelectedSubjects.includes(subject.id)} onChange={e=>setTeacherSelectedSubjects(current=>e.target.checked?[...current,subject.id]:current.filter(id=>id!==subject.id))}/>{subject.name}</label>)}</div>
+                      <div className="subject-selection-list">{teacherSubjectOptions.map(subject=><label className="subject-selection-item" key={subject.id}><input type="checkbox" checked={teacherSelectedSubjects.includes(subject.id)} disabled={mandatorySeniorSubjectIds(teacherSubjectOptions, teacherDepartment).includes(subject.id)} onChange={e=>setTeacherSelectedSubjects(current=>e.target.checked?[...current,subject.id]:current.filter(id=>id!==subject.id))}/>{subject.name}{mandatorySeniorSubjectIds(teacherSubjectOptions, teacherDepartment).includes(subject.id) ? ' · Compulsory' : ''}</label>)}</div>
                       <button className="submit-button" type="button" disabled={teacherWorkspaceBusy||!teacherDepartment} onClick={saveTeacherStudentSubjects}>Save this student's subjects</button>
                     </> : <>
                       <h3>Subjects offered</h3><p className="panel-subtext">Every student in this school section automatically takes all subjects listed below.</p>
