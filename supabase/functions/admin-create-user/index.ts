@@ -86,10 +86,13 @@ Deno.serve(async (req) => {
       }
       admissionNumber = String(identifier);
     } else if (role === "teacher") {
-      if (!suppliedPassword || suppliedPassword.length < 8) {
-        return reply({ error: "Enter the teacher's chosen password of at least 8 characters." }, 400);
+      const nameParts = fullName.split(/\s+/).filter(Boolean);
+      const surname = nameParts[nameParts.length - 1] ?? "";
+      if (surname.length < 3) {
+        return reply({ error: "The teacher's surname must contain at least three characters to create the temporary password." }, 400);
       }
-      password = suppliedPassword;
+      temporaryPassword = surname + "1234";
+      password = temporaryPassword;
 
       const { data: identifier, error: identifierError } = await adminClient.rpc(
         "admin_allocate_account_identifier",
