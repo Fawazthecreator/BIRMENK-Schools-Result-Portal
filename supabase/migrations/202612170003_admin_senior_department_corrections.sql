@@ -179,3 +179,16 @@ revoke all on function public.admin_get_senior_subject_selections() from public,
 revoke all on function public.admin_correct_senior_student_department(uuid, text) from public, anon;
 grant execute on function public.admin_get_senior_subject_selections() to authenticated;
 grant execute on function public.admin_correct_senior_student_department(uuid, text) to authenticated;
+
+
+-- Senior subject combinations are student-managed before first save and
+-- administrator-managed after save. Class teachers retain read-only access.
+drop policy if exists enrollment_subjects_teacher_manage on public.enrollment_subjects;
+drop policy if exists enrollment_subjects_admin_manage on public.enrollment_subjects;
+create policy enrollment_subjects_admin_manage on public.enrollment_subjects
+for all to authenticated
+using ((select public.is_admin()))
+with check ((select public.is_admin()));
+
+revoke all on function public.teacher_set_student_department(uuid, text) from public, anon, authenticated;
+revoke all on function public.teacher_set_student_subjects(uuid, uuid[]) from public, anon, authenticated;
