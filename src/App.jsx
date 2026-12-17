@@ -1645,7 +1645,27 @@ export default function App() {
                     <div className="subject-selection-list">{enrollableStudents.map(student=>{const enrolled=existingEnrollments.some(x=>x.student_id===student.id&&x.session_id===enrollmentForm.session_id);return <label className="subject-selection-item" key={student.id}><input type="checkbox" checked={selectedEnrollmentStudents.includes(student.id)} disabled={enrolled||!enrollmentForm.session_id} onChange={e=>setSelectedEnrollmentStudents(current=>e.target.checked?[...current,student.id]:current.filter(id=>id!==student.id))}/><span>{student.full_name}{student.admission_number?' · '+student.admission_number:''}{enrolled?' · Already enrolled':''}</span></label>;})}</div>
                     <button className="submit-button" type="submit" disabled={enrollmentBusy||!selectedEnrollmentStudents.length||!schoolClasses.length||!academicSessions.length}>Enrol {selectedEnrollmentStudents.length || ''} selected student(s)</button>
                   </form>
-                  <h3>Current enrolments ({existingEnrollments.length})</h3><div className="user-list">{existingEnrollments.map(en=>{const student=enrollableStudents.find(x=>x.id===en.student_id);const cls=schoolClasses.find(x=>x.id===en.class_id);const ses=academicSessions.find(x=>x.id===en.session_id);return <article className="user-row" key={en.id}><div><strong>{student?.full_name||'Student record'}</strong><span>{cls?.name||'Class'} · {ses?.name||'Session'}</span></div><button className="refresh-button" type="button" disabled={enrollmentBusy} onClick={()=>revertStudentEnrollment(en)}>Revert enrolment</button></article>;})}{!existingEnrollments.length&&<p className="empty-state">No students enrolled yet.</p>}</div>
+                  <h3>Current enrolments ({existingEnrollments.length})</h3>
+                  <div className="enrolment-session-groups">
+                    {academicSessions.filter(session=>existingEnrollments.some(en=>en.session_id===session.id)).map(session=>{
+                      const sessionEnrollments=existingEnrollments.filter(en=>en.session_id===session.id);
+                      return <details className="academic-group collapsible-panel" name="enrolment-session-groups" key={session.id}>
+                        <summary className="collapsible-heading"><span><strong>{session.name}</strong><small>{sessionEnrollments.length} enrolled student(s)</small></span><span className="accordion-indicator" aria-hidden="true">+</span></summary>
+                        <div className="collapsible-content">
+                          {schoolClasses.filter(cls=>sessionEnrollments.some(en=>en.class_id===cls.id)).map(cls=>{
+                            const classEnrollments=sessionEnrollments.filter(en=>en.class_id===cls.id);
+                            return <details className="academic-group collapsible-panel" name={`enrolment-classes-${session.id}`} key={cls.id}>
+                              <summary className="collapsible-heading"><span><strong>{cls.name}</strong><small>{classEnrollments.length} student(s)</small></span><span className="accordion-indicator" aria-hidden="true">+</span></summary>
+                              <div className="collapsible-content"><div className="user-list">
+                                {classEnrollments.map(en=>{const student=enrollableStudents.find(x=>x.id===en.student_id);return <article className="user-row" key={en.id}><div><strong>{student?.full_name||'Student record'}</strong><span>{student?.admission_number||'No admission number'}</span></div><button className="refresh-button" type="button" disabled={enrollmentBusy} onClick={()=>revertStudentEnrollment(en)}>Revert enrolment</button></article>;})}
+                              </div></div>
+                            </details>;
+                          })}
+                        </div>
+                      </details>;
+                    })}
+                    {!existingEnrollments.length&&<p className="empty-state">No students enrolled yet.</p>}
+                  </div>
                 </div>
               </details>{enrollmentNotice&&<p className="notice" role="status">{enrollmentNotice}</p>}
             </div> : section === 'classes' ? <div className="academic-management">
