@@ -66,37 +66,40 @@ Deno.serve(async (req) => {
     let staffNumber: string | null = null;
     let temporaryPassword: string | null = null;
 
-    if (role === "student" || role === "teacher") {
+    if (role === "student") {
       const nameParts = fullName.split(/\s+/).filter(Boolean);
       const surname = nameParts[nameParts.length - 1] ?? "";
       if (surname.length < 4) {
-        return reply({ error: "The surname must contain at least four characters to create the requested temporary password." }, 400);
+        return reply({ error: "The surname must contain at least four characters to create the requested student temporary password." }, 400);
       }
 
       temporaryPassword = surname + "1234";
       password = temporaryPassword;
 
-      if (role === "student") {
-        const { data: identifier, error: identifierError } = await adminClient.rpc(
-          "admin_allocate_account_identifier",
-          { p_target_role: "student" },
-        );
-        if (identifierError || !identifier) {
-          console.error("[admin-create-user] Student identifier generation failed:", identifierError?.message);
-          return reply({ error: "Could not generate the student admission number. Check the account identifier database function and try again." }, 500);
-        }
-        admissionNumber = String(identifier);
-      } else {
-        const { data: identifier, error: identifierError } = await adminClient.rpc(
-          "admin_allocate_account_identifier",
-          { p_target_role: "teacher" },
-        );
-        if (identifierError || !identifier) {
-          console.error("[admin-create-user] Staff identifier generation failed:", identifierError?.message);
-          return reply({ error: "Could not generate the staff number. Check the account identifier database function and try again." }, 500);
-        }
-        staffNumber = String(identifier);
+      const { data: identifier, error: identifierError } = await adminClient.rpc(
+        "admin_allocate_account_identifier",
+        { p_target_role: "student" },
+      );
+      if (identifierError || !identifier) {
+        console.error("[admin-create-user] Student identifier generation failed:", identifierError?.message);
+        return reply({ error: "Could not generate the student admission number. Check the account identifier database function and try again." }, 500);
       }
+      admissionNumber = String(identifier);
+    } else if (role === "teacher") {
+      if (!suppliedPassword || suppliedPassword.length < 8) {
+        return reply({ error: "Enter the teacher's chosen password of at least 8 characters." }, 400);
+      }
+      password = suppliedPassword;
+
+      const { data: identifier, error: identifierError } = await adminClient.rpc(
+        "admin_allocate_account_identifier",
+        { p_target_role: "teacher" },
+      );
+      if (identifierError || !identifier) {
+        console.error("[admin-create-user] Staff identifier generation failed:", identifierError?.message);
+        return reply({ error: "Could not generate the staff number. Check the account identifier database function and try again." }, 500);
+      }
+      staffNumber = String(identifier);
     } else if (!suppliedPassword || suppliedPassword.length < 8) {
       return reply({ error: "Enter a password of at least 8 characters for the administrator." }, 400);
     }
