@@ -135,7 +135,7 @@ begin
     raise exception 'No Senior Secondary enrolment was found in the current academic session.';
   end if;
 
-  if current_department is not null or exists (
+  if exists (
     select 1 from public.enrollment_subjects es
     where es.enrollment_id = current_enrollment_id
   ) then
