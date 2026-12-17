@@ -65,6 +65,7 @@ select c.id, s.id
 from desired d
 join public.classes c on c.name = d.class_name
 join public.subjects s on lower(trim(s.name)) = lower(trim(d.subject_name))
+  and s.school_section = c.school_section
 on conflict (class_id, subject_id) do nothing;
 
 -- All Senior subjects remain available for student selection in each SS class.
