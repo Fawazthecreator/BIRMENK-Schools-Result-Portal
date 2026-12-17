@@ -56,8 +56,8 @@ button { cursor: pointer; }
   height: 52px;
 }
 .login-school-logo {
-  width: clamp(112px, 17vw, 164px);
-  height: clamp(112px, 17vw, 164px);
+  width: clamp(82px, 10vw, 104px);
+  height: clamp(82px, 10vw, 104px);
 }
 .photo-backdrop::after {
   content: '';
@@ -71,20 +71,20 @@ button { cursor: pointer; }
 .shape-three { width: 22vw; height: 70vh; left: 38vw; top: 20vh; border-radius: 48%; }
 .topbar, .login-layout, .page-footer { position: relative; z-index: 1; }
 .topbar { display: flex; align-items: center; gap: 12px; color: white; }
-.login-topbar { flex-direction: column; justify-content: center; gap: 10px; text-align: center; }
+ .login-topbar { flex-direction: column; justify-content: center; gap: 7px; text-align: center; }
 .login-topbar .brand-copy { align-items: center; }
 .brand-copy { display: flex; flex-direction: column; gap: 2px; }
 .brand-copy { display: flex; flex-direction: column; gap: 2px; }
 .brand-name { font-family: Manrope, sans-serif; font-size: 14px; font-weight: 800; letter-spacing: .09em; }
 .brand-subtitle { color: #c0d0dc; font-size: 10px; letter-spacing: .19em; font-weight: 600; }
-.login-layout { flex: 1; width: min(1120px, 100%); margin: 35px auto 45px; display: grid; grid-template-columns: 1fr minmax(320px, 440px); align-items: center; gap: clamp(35px, 8vw, 110px); }
+.login-layout { flex: 1; min-width: 0; width: min(1120px, 100%); margin: 24px auto 30px; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 440px); align-items: center; gap: clamp(28px, 6vw, 80px); }
 .welcome-copy { color: white; max-width: 510px; }
 .eyebrow { display: inline-flex; align-items: center; gap: 9px; color: #b7d7c6; font-size: 10px; font-weight: 700; letter-spacing: .14em; }
 .eyebrow span { width: 7px; height: 7px; border-radius: 50%; background: #5ad18a; box-shadow: 0 0 14px #5ad18a; }
 .welcome-copy h1 { margin: 22px 0 15px; max-width: 480px; font: 800 clamp(38px, 5vw, 62px)/1.08 Manrope, sans-serif; letter-spacing: -.045em; }
 .welcome-copy p { max-width: 450px; color: #d0dce5; font-size: 15px; line-height: 1.8; }
 .trust-note { display: flex; align-items: center; gap: 9px; margin-top: 32px; color: #c7dfd1; font-size: 12px; }
-.login-card { width: 100%; padding: 34px; border: 1px solid rgba(255,255,255,.72); border-radius: 22px; background: rgba(255,255,255,.97); box-shadow: 0 24px 80px rgba(0,0,0,.25); }
+.login-card { width: 100%; min-width: 0; padding: 34px; border: 1px solid rgba(255,255,255,.72); border-radius: 22px; background: rgba(255,255,255,.97); box-shadow: 0 24px 80px rgba(0,0,0,.25); }
 
 .card-heading h2 { margin: 21px 0 5px; font: 800 26px Manrope, sans-serif; letter-spacing: -.04em; }
 .card-heading p { margin: 0; color: #718092; font-size: 13px; }
@@ -108,20 +108,26 @@ button { cursor: pointer; }
 .help-text { margin: 22px 0 0; padding-top: 17px; border-top: 1px solid #e9edf0; color: #8994a0; text-align: center; font-size: 10px; line-height: 1.6; }
 .page-footer { display: flex; justify-content: space-between; color: #aabac8; font-size: 10px; }
 @media (max-width: 760px) {
-  .login-page { padding: 20px 17px 16px; }
-  .login-topbar { gap: 8px; }
-  .login-school-logo { width: 116px; height: 116px; }
-  .login-layout { grid-template-columns: 1fr; gap: 25px; width: min(440px, 100%); margin: 35px auto 30px; }
+  .login-page { padding: 16px 14px 14px; }
+  .login-topbar { gap: 6px; }
+  .login-school-logo { width: 76px; height: 76px; }
+  .login-layout { grid-template-columns: minmax(0, 1fr); gap: 17px; width: min(440px, 100%); margin: 18px auto 22px; }
   .welcome-copy { text-align: center; }
   .eyebrow { font-size: 8px; }
-  .welcome-copy h1 { margin: 14px auto 9px; max-width: 380px; font-size: clamp(31px, 9vw, 43px); }
+  .welcome-copy h1 { margin: 10px auto 8px; max-width: 380px; font-size: clamp(26px, 8vw, 36px); }
   .welcome-copy p { margin: 0 auto; font-size: 12px; line-height: 1.6; }
   .trust-note { justify-content: center; margin-top: 14px; font-size: 10px; }
-  .login-card { padding: 25px 21px; border-radius: 18px; }
+  .login-card { padding: 21px 17px; border-radius: 18px; }
   .card-heading h2 { font-size: 23px; }
-  .page-footer { gap: 12px; font-size: 9px; }
+  .page-footer { flex-wrap: wrap; justify-content: center; gap: 7px 14px; font-size: 9px; text-align: center; }
 }
-@media (max-width: 360px) { .login-card { padding: 22px 16px; } .page-footer { font-size: 8px; } }
+@media (max-width: 360px) {
+  .login-page { padding-right: 12px; padding-left: 12px; }
+  .login-school-logo { width: 68px; height: 68px; }
+  .login-card { padding: 19px 14px; }
+  .role { padding-right: 2px; padding-left: 2px; font-size: 11px; }
+  .page-footer { font-size: 8px; }
+}
 
 /* Authenticated portal shell */
 .submit-button:disabled { opacity: .7; cursor: wait; transform: none; }
