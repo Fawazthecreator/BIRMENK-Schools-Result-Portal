@@ -25,10 +25,8 @@ begin
   where prior.student_id = new.student_id
     and prior.id <> new.id
     and prior_class.school_section = 'senior'
-    and (
-      (new_session.starts_on is not null and prior_session.starts_on is not null and prior_session.starts_on < new_session.starts_on)
-      or (new_session.starts_on is null and prior.created_at < new.created_at)
-    )
+    and coalesce(prior_session.starts_on, prior.created_at::date)
+        < coalesce(new_session.starts_on, new.created_at::date)
   order by coalesce(prior_session.starts_on, prior.created_at::date) desc, prior.created_at desc
   limit 1;
 
