@@ -1283,6 +1283,7 @@ export default function App() {
               <div className="admin-panel student-announcements"><h2>School announcements</h2>{studentAnnouncements.length ? studentAnnouncements.map(item=><article key={item.id}><strong>{item.title}</strong><p>{item.body}</p></article>) : <p className="empty-state">There are no new announcements.</p>}</div>
             </> : <div className="portal-grid">
               {(isAdmin ? adminSections : [
+                { id: 'subjects', icon: BookOpen, title: 'Manage Student Subjects', description: 'View assigned classes and manage Senior Secondary subject combinations for SS1, SS2 and SS3 students.' },
                 { id: 'results', icon: ClipboardList, title: 'Prepare Report Cards', description: 'Select a student, enter subject scores and complete their term report card.' },
               ]).map(({ id, icon: Icon, title, description }) => (
                 <button className="portal-tile portal-tile-button" key={id} onClick={() => setSection(id)}>
