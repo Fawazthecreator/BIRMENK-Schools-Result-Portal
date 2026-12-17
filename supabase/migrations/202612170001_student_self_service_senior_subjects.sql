@@ -140,7 +140,7 @@ begin
     raise exception 'Your subject combination is already saved. Contact the school administrator if it needs correction.';
   end if;
 
-  if target_department not in ('science', 'arts', 'commercial') then
+  if target_department is null or target_department not in ('science', 'arts', 'commercial') then
     raise exception 'Choose a valid department.';
   end if;
   if target_subject_ids is null or cardinality(target_subject_ids) = 0 then
