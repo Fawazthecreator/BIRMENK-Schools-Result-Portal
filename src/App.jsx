@@ -1357,7 +1357,6 @@ export default function App() {
               <div className="admin-panel student-announcements"><h2>School announcements</h2>{studentAnnouncements.length ? studentAnnouncements.map(item=><article key={item.id}><strong>{item.title}</strong><p>{item.body}</p></article>) : <p className="empty-state">There are no new announcements.</p>}</div>
             </> : <div className="portal-grid">
               {(isAdmin ? adminSections : [
-                { id: 'subjects', icon: BookOpen, title: 'Manage Student Subjects', description: 'Manage Senior Secondary subject combinations for SS1, SS2 and SS3 students in your assigned classes.' },
                 { id: 'results', icon: ClipboardList, title: 'Prepare Report Cards', description: 'Select a student, enter subject scores and complete their term report card.' },
               ]).map(({ id, icon: Icon, title, description }) => (
                 <button className="portal-tile portal-tile-button" key={id} onClick={() => setSection(id)}>
@@ -1427,7 +1426,39 @@ export default function App() {
                   <footer className="print-report-footer"><span>birmenk-schools-result-portal.vercel.app</span><span>Generated: {new Date().toLocaleString()} · Page 1 of 1</span></footer>
                 </section>}
               </div>
-            </> : section === 'subjects' ? <div className="admin-panel"><h2>Subjects on published results</h2>{studentCaResults.length ? <div className="simple-chip-list">{studentCaResults.map(row=><span className="simple-chip" key={row.subject_id}>{row.subject_name}</span>)}</div> : <p className="empty-state">Subjects will appear here when results are published.</p>}</div> : <div className="admin-panel"><h2>{displayName}</h2><p>Email: {profile.email || '—'}</p><p>Admission number: {profile.admission_number || '—'}</p><p>Class: {studentEnrollment?.class_name || '—'}</p><p>Academic session: {studentEnrollment?.session_name || '—'}</p></div>}
+            </> : section === 'subjects' ? <div className="admin-panel">
+              {studentEnrollment?.school_section === 'senior' ? <>
+                <h2>{studentSubjectSelectionSaved ? 'My Senior Secondary Subjects' : 'Choose Your Senior Secondary Subjects'}</h2>
+                <p className="panel-subtext">{studentSubjectSelectionSaved ? 'Your saved subject combination is carried forward when you progress to the next Senior Secondary class.' : 'Choose your department and subjects. Mathematics, English and your department’s compulsory subjects are automatically included.'}</p>
+                {!studentSubjectSelectionSaved ? <>
+                  <label className="teacher-student-picker">Department
+                    <select value={studentSubjectDepartment} onChange={e => {
+                      const nextDepartment = e.target.value;
+                      setStudentSubjectDepartment(nextDepartment);
+                      const required = mandatorySeniorSubjectIds(studentSubjectRows.map(row => ({ id: row.subject_id, name: row.subject_name })), nextDepartment);
+                      setStudentSubjectSelectedIds(current => [...new Set([...current, ...required])]);
+                    }}>
+                      <option value="">Choose department</option>{seniorDepartments.map(dept => <option key={dept.value} value={dept.value}>{dept.label}</option>)}
+                    </select>
+                  </label>
+                  {studentSubjectRows.length ? <div className="subject-selection-list">{studentSubjectRows.map(row => {
+                    const required = mandatorySeniorSubjectIds(studentSubjectRows.map(item => ({ id: item.subject_id, name: item.subject_name })), studentSubjectDepartment);
+                    const compulsory = required.includes(row.subject_id);
+                    return <label className="subject-selection-item" key={row.subject_id}>
+                      <input type="checkbox" checked={studentSubjectSelectedIds.includes(row.subject_id) || compulsory} disabled={!studentSubjectDepartment || compulsory} onChange={e => setStudentSubjectSelectedIds(current => e.target.checked ? [...current, row.subject_id] : current.filter(id => id !== row.subject_id))}/>
+                      {row.subject_name}{compulsory ? ' · Compulsory' : ''}
+                    </label>;
+                  })}</div> : <p className="empty-state">No Senior Secondary subjects have been added by the school yet. Please contact the administrator.</p>}
+                  <button className="submit-button" type="button" onClick={saveStudentSubjectSelection} disabled={studentSubjectBusy || !studentSubjectDepartment || !studentSubjectRows.length}>{studentSubjectBusy ? 'Saving…' : 'Save my subjects'}</button>
+                </> : <>
+                  <p><strong>Department:</strong> {seniorDepartments.find(dept => dept.value === studentSubjectDepartment)?.label || studentSubjectDepartment}</p>
+                  <div className="simple-chip-list">{studentSubjectRows.filter(row => row.is_selected).map(row => <span className="simple-chip" key={row.subject_id}>{row.subject_name}</span>)}</div>
+                </>}
+              </> : <>
+                <h2>Subjects on published results</h2>
+                {studentCaResults.length ? <div className="simple-chip-list">{studentCaResults.map(row=><span className="simple-chip" key={row.subject_id}>{row.subject_name}</span>)}</div> : <p className="empty-state">Subjects will appear here when results are published.</p>}
+              </>}
+            </div> : <div className="admin-panel"><h2>{displayName}</h2><p>Email: {profile.email || '—'}</p><p>Admission number: {profile.admission_number || '—'}</p><p>Class: {studentEnrollment?.class_name || '—'}</p><p>Academic session: {studentEnrollment?.session_name || '—'}</p></div>}
           </> : <>
             <button className="back-button" onClick={() => { setSection('home'); setUserNotice(''); }}><ArrowLeft size={17} /> Back to dashboard</button>
             <span className="portal-kicker">ADMINISTRATION</span>
