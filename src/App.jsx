@@ -35,6 +35,9 @@ export default function App() {
   const [loading, setLoading] = useState(false);
   const [profile, setProfile] = useState(null);
   const [checkingSession, setCheckingSession] = useState(true);
+  const [passwordRecoveryMode, setPasswordRecoveryMode] = useState(false);
+  const [recoveryPassword, setRecoveryPassword] = useState('');
+  const [recoveryPasswordConfirm, setRecoveryPasswordConfirm] = useState('');
   const [section, setSection] = useState('home');
   const [users, setUsers] = useState([]);
   const [usersLoading, setUsersLoading] = useState(false);
@@ -144,14 +147,24 @@ export default function App() {
   useEffect(() => {
     if (!supabase) { setCheckingSession(false); return undefined; }
     let active = true;
+    const recoveryLink = window.location.hash.includes('type=recovery') || new URLSearchParams(window.location.search).has('code');
+    if (recoveryLink) setPasswordRecoveryMode(true);
     supabase.auth.getSession().then(async ({ data }) => {
-      if (active && data.session) await loadProfile(data.session.user);
+      if (active && data.session && !recoveryLink) await loadProfile(data.session.user);
       if (active) setCheckingSession(false);
     });
-    const { data: listener } = supabase.auth.onAuthStateChange((_event, session) => {
+    const { data: listener } = supabase.auth.onAuthStateChange((event, session) => {
       if (!active) return;
-      if (session?.user) window.setTimeout(() => { if (active) loadProfile(session.user); }, 0);
-      else { setProfile(null); setSection('home'); }
+      if (event === 'PASSWORD_RECOVERY') {
+        setPasswordRecoveryMode(true);
+        setProfile(null);
+        setSection('home');
+        setNotice('');
+        setCheckingSession(false);
+        return;
+      }
+      if (session?.user && !recoveryLink) window.setTimeout(() => { if (active) loadProfile(session.user); }, 0);
+      else if (!session) { setProfile(null); setSection('home'); }
     });
     return () => { active = false; listener.subscription.unsubscribe(); };
   }, []);
@@ -201,6 +214,57 @@ export default function App() {
       setLoading(false); return;
     }
     setProfile(userProfile); setPassword(''); setLoading(false);
+  }
+
+  async function handleForgotPassword() {
+    setNotice('');
+    const recoveryEmail = email.trim();
+    if (!recoveryEmail) {
+      setNotice('Enter your email address first, then select Forgot password.');
+      return;
+    }
+    if (!supabase) {
+      setNotice('Password recovery is unavailable because Supabase is not configured.');
+      return;
+    }
+    setLoading(true);
+    const { error } = await supabase.auth.resetPasswordForEmail(recoveryEmail, {
+      redirectTo: window.location.origin,
+    });
+    setLoading(false);
+    if (error) {
+      setNotice(`Could not send the recovery email: ${error.message}`);
+      return;
+    }
+    setNotice('If an account exists for that email, a password recovery link has been sent. Check your inbox and spam folder.');
+  }
+
+  async function handlePasswordUpdate(event) {
+    event.preventDefault();
+    setNotice('');
+    if (recoveryPassword.length < 8) {
+      setNotice('Your new password must contain at least 8 characters.');
+      return;
+    }
+    if (recoveryPassword !== recoveryPasswordConfirm) {
+      setNotice('The passwords do not match. Please try again.');
+      return;
+    }
+    setLoading(true);
+    const { error } = await supabase.auth.updateUser({ password: recoveryPassword });
+    if (error) {
+      setNotice(`Could not update your password: ${error.message}`);
+      setLoading(false);
+      return;
+    }
+    await supabase.auth.signOut();
+    setPasswordRecoveryMode(false);
+    setRecoveryPassword('');
+    setRecoveryPasswordConfirm('');
+    setPassword('');
+    setNotice('Your password has been updated. Sign in with your new password.');
+    setLoading(false);
+    window.history.replaceState({}, document.title, window.location.pathname);
   }
 
   async function handleSignOut() {
@@ -1494,13 +1558,25 @@ export default function App() {
       <section className="login-layout">
         <div className="welcome-copy"><span className="eyebrow"><span /> YOUR LEARNING JOURNEY, CLEARLY TRACKED</span><h1>Every result tells a story.</h1><p>Welcome to the BIRMENK Schools Results Portal. Sign in to access academic progress, performance and school updates.</p><div className="trust-note"><ShieldCheck size={17} /> A secure portal for the BIRMENK school community</div></div>
         <section className="login-card">
-          <div className="card-heading"><h2>Welcome back</h2><p>Sign in to continue to your account</p></div>
-          <div className="role-switch" aria-label="Choose account type">{roles.map(item => <button key={item} type="button" className={role === item ? 'role active' : 'role'} onClick={() => { setRole(item); setNotice(''); }}>{item}</button>)}</div>
-          <form onSubmit={handleSubmit}><label htmlFor="email">Email address</label><input id="email" type="email" autoComplete="username" placeholder="Enter your email address" value={email} onChange={e => setEmail(e.target.value)} required />
-            <div className="password-label"><label htmlFor="password">Password</label><button className="text-button" type="button" onClick={() => setNotice('Password recovery will be enabled in the next authentication update.')}>Forgot password?</button></div>
-            <div className="password-wrap"><input id="password" type={showPassword ? 'text' : 'password'} autoComplete="current-password" placeholder="Enter your password" value={password} onChange={e => setPassword(e.target.value)} required /><button className="eye-button" type="button" aria-label={showPassword ? 'Hide password' : 'Show password'} onClick={() => setShowPassword(!showPassword)}>{showPassword ? <EyeOff size={19} /> : <Eye size={19} />}</button></div>
-            <button className="submit-button" type="submit" disabled={loading}>{loading ? 'Signing in…' : 'Sign in'} {!loading && <ArrowRight size={18} />}</button>{notice && <p className="notice" role="status">{notice}</p>}
-          </form><p className="help-text">Having trouble signing in? Contact your school administrator.</p>
+          {passwordRecoveryMode ? <>
+            <div className="card-heading"><h2>Set a new password</h2><p>Choose a new password for your BIRMENK Schools account.</p></div>
+            <form onSubmit={handlePasswordUpdate}>
+              <label htmlFor="recovery-password">New password</label>
+              <input id="recovery-password" type="password" autoComplete="new-password" minLength={8} value={recoveryPassword} onChange={e => setRecoveryPassword(e.target.value)} required placeholder="At least 8 characters" />
+              <label htmlFor="recovery-password-confirm">Confirm new password</label>
+              <input id="recovery-password-confirm" type="password" autoComplete="new-password" minLength={8} value={recoveryPasswordConfirm} onChange={e => setRecoveryPasswordConfirm(e.target.value)} required placeholder="Enter the new password again" />
+              <button className="submit-button" type="submit" disabled={loading}>{loading ? 'Updating password…' : 'Update password'}</button>
+              {notice && <p className="notice" role="status">{notice}</p>}
+            </form>
+          </> : <>
+            <div className="card-heading"><h2>Welcome back</h2><p>Sign in to continue to your account</p></div>
+            <div className="role-switch" aria-label="Choose account type">{roles.map(item => <button key={item} type="button" className={role === item ? 'role active' : 'role'} onClick={() => { setRole(item); setNotice(''); }}>{item}</button>)}</div>
+            <form onSubmit={handleSubmit}><label htmlFor="email">Email address</label><input id="email" type="email" autoComplete="username" placeholder="Enter your email address" value={email} onChange={e => setEmail(e.target.value)} required />
+              <div className="password-label"><label htmlFor="password">Password</label><button className="text-button" type="button" disabled={loading} onClick={handleForgotPassword}>Forgot password?</button></div>
+              <div className="password-wrap"><input id="password" type={showPassword ? 'text' : 'password'} autoComplete="current-password" placeholder="Enter your password" value={password} onChange={e => setPassword(e.target.value)} required /><button className="eye-button" type="button" aria-label={showPassword ? 'Hide password' : 'Show password'} onClick={() => setShowPassword(!showPassword)}>{showPassword ? <EyeOff size={19} /> : <Eye size={19} />}</button></div>
+              <button className="submit-button" type="submit" disabled={loading}>{loading ? 'Signing in…' : 'Sign in'} {!loading && <ArrowRight size={18} />}</button>{notice && <p className="notice" role="status">{notice}</p>}
+            </form><p className="help-text">Having trouble signing in? Contact your school administrator.</p>
+          </>}
         </section>
       </section>
       <footer className="page-footer"><span>© {new Date().getFullYear()} BIRMENK Schools</span><span>Learning • Growth • Excellence</span></footer>
