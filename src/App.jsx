@@ -75,6 +75,7 @@ export default function App() {
   const academicSessionChoices = [...new Set([...Array.from({ length: 26 }, (_, i) => { const year = new Date().getFullYear() - 3 + i; return `${year}/${year + 1}`; }), ...academicSessions.map(item => item.name)])].sort((a, b) => Number(a.slice(0, 4)) - Number(b.slice(0, 4)));
   const [academicTerms, setAcademicTerms] = useState([]);
   const [currentTermSelectionId, setCurrentTermSelectionId] = useState('');
+  const [currentSessionSelectionId, setCurrentSessionSelectionId] = useState('');
   const [enrollableStudents, setEnrollableStudents] = useState([]);
   const [existingEnrollments, setExistingEnrollments] = useState([]);
   const [sessionForm, setSessionForm] = useState({ name: '', is_current: true });
@@ -752,6 +753,7 @@ export default function App() {
       const failed = [sessions, terms, students, classes, enrollments].find(x => x.error);
       if (failed) throw failed.error;
       setAcademicSessions(sessions.data || []);
+      setCurrentSessionSelectionId(current => (sessions.data || []).some(session => session.id === current) ? current : (sessions.data || []).find(session => session.is_current)?.id || '');
       setAcademicTerms(terms.data || []);
       setCurrentTermSelectionId(current => (terms.data || []).some(term => term.id === current) ? current : (terms.data || []).find(term => term.is_current)?.id || '');
       setEnrollableStudents(students.data || []);
@@ -780,6 +782,26 @@ export default function App() {
     } catch(error) { setEnrollmentNotice(error.message||'Could not create session.'); }
     finally { setEnrollmentBusy(false); }
   }
+  async function setCurrentAcademicSession() {
+    const session = academicSessions.find(item => item.id === currentSessionSelectionId);
+    if (!session) { setEnrollmentNotice('Select an academic session first.'); return; }
+    if (session.is_current) { setEnrollmentNotice(`${session.name} is already the current academic session.`); return; }
+    if (!window.confirm(`Make ${session.name} the current academic session? This changes which session students use for current subject selection and other active school activities. Existing records in other sessions will remain intact.`)) return;
+    setEnrollmentBusy(true); setEnrollmentNotice('');
+    try {
+      const { error } = await supabase.rpc('admin_set_current_academic_session', {
+        target_session_id: session.id
+      });
+      if (error) throw error;
+      setEnrollmentNotice(`${session.name} is now the current academic session.`);
+      await loadEnrollmentData();
+    } catch (error) {
+      setEnrollmentNotice(error?.message || 'Could not change the current academic session.');
+    } finally {
+      setEnrollmentBusy(false);
+    }
+  }
+
   async function setCurrentAcademicTerm() {
     const term = academicTerms.find(item => item.id === currentTermSelectionId);
     if (!term) { setEnrollmentNotice('Select an academic term first.'); return; }
@@ -1621,7 +1643,11 @@ export default function App() {
                 <summary className="collapsible-heading"><span><strong>Academic sessions</strong><small>Create a school year and view existing sessions.</small></span><span className="accordion-indicator" aria-hidden="true">+</span></summary>
                 <div className="collapsible-content"><div className="panel-heading"><span></span><button className="refresh-button" type="button" onClick={loadEnrollmentData} disabled={enrollmentBusy}><RefreshCw size={16}/> Refresh</button></div>
                   <form className="stacked-admin-form" onSubmit={createAcademicSession}><label>Choose academic session<select value={sessionForm.name} onChange={e=>setSessionForm(v=>({...v,name:e.target.value}))} required><option value="">Select academic year</option>{academicSessionChoices.map(year=><option key={year} value={year}>{year}</option>)}</select></label><label className="check-line"><input type="checkbox" checked={sessionForm.is_current} onChange={e=>setSessionForm(v=>({...v,is_current:e.target.checked}))}/> Set as current session</label><button className="submit-button" type="submit" disabled={enrollmentBusy}>{enrollmentBusy?'Creating…':'Create session'}</button></form>
-                  <div className="simple-chip-list">{academicSessions.map(x=><span className="simple-chip" key={x.id}>{x.name}{x.is_current?' · Current':''}</span>)}{!academicSessions.length&&<p className="empty-state">No academic sessions yet.</p>}</div>
+                  <div className="stacked-admin-form">
+                    <label>Choose current academic session<select value={currentSessionSelectionId} onChange={e=>setCurrentSessionSelectionId(e.target.value)}><option value="">Select session</option>{academicSessions.map(session=><option key={session.id} value={session.id}>{session.name}{session.is_current?' · Current':''}</option>)}</select></label>
+                    <button className="submit-button" type="button" onClick={setCurrentAcademicSession} disabled={enrollmentBusy||!currentSessionSelectionId}>{enrollmentBusy?'Updating…':'Set selected session as current'}</button>
+                  </div>
+                                    <div className="simple-chip-list">{academicSessions.map(x=><span className="simple-chip" key={x.id}>{x.name}{x.is_current?' · Current':''}</span>)}{!academicSessions.length&&<p className="empty-state">No academic sessions yet.</p>}</div>
                 </div>
               </details>
               <details className="admin-panel collapsible-panel" name="admin-page-dropdowns" open>
