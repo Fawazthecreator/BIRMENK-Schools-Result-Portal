@@ -112,6 +112,11 @@ export default function App() {
   const [codesBusy, setCodesBusy] = useState(false);
   const [codesNotice, setCodesNotice] = useState('');
   const [studentEnrollment, setStudentEnrollment] = useState(null);
+  const [studentSubjectRows, setStudentSubjectRows] = useState([]);
+  const [studentSubjectDepartment, setStudentSubjectDepartment] = useState('');
+  const [studentSubjectSelectedIds, setStudentSubjectSelectedIds] = useState([]);
+  const [studentSubjectSelectionSaved, setStudentSubjectSelectionSaved] = useState(false);
+  const [studentSubjectBusy, setStudentSubjectBusy] = useState(false);
   const [studentTermOptions, setStudentTermOptions] = useState([]);
   const [studentTermId, setStudentTermId] = useState('');
   const [studentCaResults, setStudentCaResults] = useState([]);
@@ -343,21 +348,76 @@ export default function App() {
       let chosenEnrollment = (enrollments || []).find(x => x.session_id === activeSession?.id) || (enrollments || [])[0] || null;
       if (chosenEnrollment) {
         const [{ data: classData, error: classError }, { data: sessionData, error: sessionDataError }] = await Promise.all([
-          supabase.from('classes').select('name').eq('id', chosenEnrollment.class_id).maybeSingle(),
+          supabase.from('classes').select('name,school_section').eq('id', chosenEnrollment.class_id).maybeSingle(),
           supabase.from('academic_sessions').select('name').eq('id', chosenEnrollment.session_id).maybeSingle()
         ]);
         if (classError) throw classError;
         if (sessionDataError) throw sessionDataError;
-        chosenEnrollment = { ...chosenEnrollment, class_name: classData?.name || '', session_name: sessionData?.name || '' };
+        chosenEnrollment = { ...chosenEnrollment, class_name: classData?.name || '', school_section: classData?.school_section || '', session_name: sessionData?.name || '' };
       }
       setStudentEnrollment(chosenEnrollment);
       setStudentAnnouncements(announcements || []);
+      if (chosenEnrollment?.school_section === 'senior') {
+        const { data: subjectRows, error: subjectError } = await supabase.rpc('student_get_subject_selection');
+        if (subjectError) throw subjectError;
+        const rows = subjectRows || [];
+        const savedIds = rows.filter(row => row.is_selected).map(row => row.subject_id);
+        const saved = Boolean(rows[0]?.department && savedIds.length);
+        setStudentSubjectRows(rows);
+        setStudentSubjectDepartment(rows[0]?.department || '');
+        setStudentSubjectSelectedIds(savedIds);
+        setStudentSubjectSelectionSaved(saved);
+        if (!saved) setSection('subjects');
+      } else {
+        setStudentSubjectRows([]);
+        setStudentSubjectDepartment('');
+        setStudentSubjectSelectedIds([]);
+        setStudentSubjectSelectionSaved(false);
+      }
       const sessionTerms = (terms || []).filter(x => x.session_id === chosenEnrollment?.session_id);
       setStudentTermOptions(sessionTerms);
       setStudentTermId(current => current && sessionTerms.some(x => x.id === current) ? current : (sessionTerms.find(x => x.is_current)?.id || sessionTerms[0]?.id || ''));
     } catch (error) {
       setStudentPortalNotice(error?.message || 'Could not load your student portal.');
     } finally { setStudentPortalBusy(false); }
+  }
+
+  async function saveStudentSubjectSelection() {
+    if (!studentSubjectDepartment) {
+      setStudentPortalNotice('Choose your Senior Secondary department.');
+      return;
+    }
+    const compulsoryIds = mandatorySeniorSubjectIds(
+      studentSubjectRows.map(row => ({ id: row.subject_id, name: row.subject_name })),
+      studentSubjectDepartment
+    );
+    const selectedIds = [...new Set([...studentSubjectSelectedIds, ...compulsoryIds])];
+    if (!selectedIds.length) {
+      setStudentPortalNotice('Select your subjects before saving.');
+      return;
+    }
+    setStudentSubjectBusy(true);
+    setStudentPortalNotice('');
+    try {
+      const { error } = await supabase.rpc('student_save_subject_selection', {
+        target_department: studentSubjectDepartment,
+        target_subject_ids: selectedIds
+      });
+      if (error) throw error;
+      const { data, error: reloadError } = await supabase.rpc('student_get_subject_selection');
+      if (reloadError) throw reloadError;
+      const rows = data || [];
+      setStudentSubjectRows(rows);
+      setStudentSubjectSelectedIds(rows.filter(row => row.is_selected).map(row => row.subject_id));
+      setStudentSubjectDepartment(rows[0]?.department || studentSubjectDepartment);
+      setStudentSubjectSelectionSaved(true);
+      setStudentPortalNotice('Your department and subject combination have been saved successfully.');
+      setSection('home');
+    } catch (error) {
+      setStudentPortalNotice(error?.message || 'Could not save your subject combination.');
+    } finally {
+      setStudentSubjectBusy(false);
+    }
   }
 
   async function loadStudentTermResults(termId) {
