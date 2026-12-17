@@ -1497,9 +1497,11 @@ export default function App() {
                   <label className="teacher-student-picker">Department
                     <select value={studentSubjectDepartment} onChange={e => {
                       const nextDepartment = e.target.value;
+                      const subjects = studentSubjectRows.map(row => ({ id: row.subject_id, name: row.subject_name }));
+                      const previousRequired = mandatorySeniorSubjectIds(subjects, studentSubjectDepartment);
+                      const required = mandatorySeniorSubjectIds(subjects, nextDepartment);
                       setStudentSubjectDepartment(nextDepartment);
-                      const required = mandatorySeniorSubjectIds(studentSubjectRows.map(row => ({ id: row.subject_id, name: row.subject_name })), nextDepartment);
-                      setStudentSubjectSelectedIds(current => [...new Set([...current, ...required])]);
+                      setStudentSubjectSelectedIds(current => [...new Set([...current.filter(id => !previousRequired.includes(id) || required.includes(id)), ...required])]);
                     }}>
                       <option value="">Choose department</option>{seniorDepartments.map(dept => <option key={dept.value} value={dept.value}>{dept.label}</option>)}
                     </select>
