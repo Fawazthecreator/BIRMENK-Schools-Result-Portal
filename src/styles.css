@@ -49,6 +49,9 @@ button { cursor: pointer; }
 }
 .school-logo {
   display: block;
+  padding: 4px;
+  border-radius: 8px;
+  background: #fff;
   object-fit: contain;
 }
 .portal-school-logo {
@@ -56,8 +59,8 @@ button { cursor: pointer; }
   height: 52px;
 }
 .login-school-logo {
-  width: clamp(82px, 10vw, 104px);
-  height: clamp(82px, 10vw, 104px);
+  width: clamp(92px, 11vw, 116px);
+  height: clamp(92px, 11vw, 116px);
 }
 .photo-backdrop::after {
   content: '';
@@ -110,7 +113,7 @@ button { cursor: pointer; }
 @media (max-width: 760px) {
   .login-page { padding: 16px 14px 14px; }
   .login-topbar { gap: 6px; }
-  .login-school-logo { width: 76px; height: 76px; }
+  .login-school-logo { width: 84px; height: 84px; }
   .login-layout { grid-template-columns: minmax(0, 1fr); gap: 17px; width: min(440px, 100%); margin: 18px auto 22px; }
   .welcome-copy { text-align: center; }
   .eyebrow { font-size: 8px; }
@@ -123,7 +126,7 @@ button { cursor: pointer; }
 }
 @media (max-width: 360px) {
   .login-page { padding-right: 12px; padding-left: 12px; }
-  .login-school-logo { width: 68px; height: 68px; }
+  .login-school-logo { width: 76px; height: 76px; }
   .login-card { padding: 19px 14px; }
   .role { padding-right: 2px; padding-left: 2px; font-size: 11px; }
   .page-footer { font-size: 8px; }
