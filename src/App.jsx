@@ -422,9 +422,9 @@ export default function App() {
   }, [profile?.id, section, studentTermId]);
 
   function mandatorySeniorSubjectIds(subjects, department) {
-    const requiredNames = ['mathematics', 'english language'];
+    const requiredNames = ['mathematics', 'maths', 'english', 'english language'];
     if (department === 'science') requiredNames.push('physics', 'chemistry', 'biology');
-    if (department === 'arts') requiredNames.push('literature in english', 'government');
+    if (department === 'arts') requiredNames.push('lit', 'literature', 'literature in english', 'government');
     if (department === 'commercial') requiredNames.push('account', 'accounting', 'commerce');
     return (subjects || []).filter(subject => {
       const name = String(subject.name || '').trim().toLowerCase();
