@@ -482,10 +482,10 @@ export default function App() {
   }, [profile?.id, section, studentTermId]);
 
   function mandatorySeniorSubjectIds(subjects, department) {
-    const requiredNames = ['mathematics', 'maths', 'english', 'english language'];
+    const requiredNames = ['mathematics', 'maths', 'english', 'english language', 'economics', 'digital technologies', 'civic education', 'trade subject'];
     if (department === 'science') requiredNames.push('physics', 'chemistry', 'biology');
-    if (department === 'arts') requiredNames.push('lit', 'literature', 'literature in english', 'government');
-    if (department === 'commercial') requiredNames.push('account', 'accounting', 'commerce');
+    if (department === 'arts') requiredNames.push('literature in english', 'government', 'yoruba', 'christian religious studies (crs)');
+    if (department === 'commercial') requiredNames.push('accounting', 'commerce', 'marketing');
     return (subjects || []).filter(subject => {
       const name = String(subject.name || '').trim().toLowerCase();
       return requiredNames.includes(name);
@@ -527,15 +527,19 @@ export default function App() {
       const { data: subjects, error: subjectError } = await supabase.from('subjects')
         .select('id,name,school_section').eq('school_section', chosen.school_section).order('name');
       if (subjectError) throw subjectError;
-      setTeacherSubjectOptions(subjects || []);
       if (chosen.school_section === 'senior') {
+        setTeacherSubjectOptions(subjects || []);
         const { data: selected, error: selectedError } = await supabase.rpc('teacher_get_student_subjects', { target_enrollment_id: chosen.enrollment_id });
         if (selectedError) throw selectedError;
         const savedIds = (selected || []).map(x => x.subject_id);
         const requiredIds = mandatorySeniorSubjectIds(subjects || [], chosen.department || '');
         setTeacherSelectedSubjects([...new Set([...savedIds, ...requiredIds])]);
       } else {
-        setTeacherSelectedSubjects((subjects || []).map(x => x.id));
+        const { data: classSubjects, error: classSubjectError } = await supabase.rpc('teacher_get_student_subjects', { target_enrollment_id: chosen.enrollment_id });
+        if (classSubjectError) throw classSubjectError;
+        const applicableSubjects = (classSubjects || []).map(x => ({ id: x.subject_id, name: x.subject_name, school_section: x.school_section }));
+        setTeacherSubjectOptions(applicableSubjects);
+        setTeacherSelectedSubjects(applicableSubjects.map(x => x.id));
       }
     } catch (error) {
       setTeacherWorkspaceNotice(error?.message || 'Could not load your assigned class.');
@@ -843,14 +847,15 @@ export default function App() {
       if (!enrollmentList.length) { setAdminReportRows([]); return; }
       const enrollmentIds = enrollmentList.map(x => x.id);
       const studentIds = [...new Set(enrollmentList.map(x => x.student_id))];
-      const [students, subjects, selectedSubjects, results, reports] = await Promise.all([
+      const [students, subjects, selectedSubjects, results, reports, classSubjects] = await Promise.all([
         supabase.from('profiles').select('id,full_name,admission_number').in('id', studentIds),
         supabase.from('subjects').select('id,name,school_section').order('name'),
         supabase.from('enrollment_subjects').select('enrollment_id,subject_id').in('enrollment_id', enrollmentIds),
         supabase.from('results').select('id,enrollment_id,subject_id,ca_score,exam_score,total_score,teacher_comment,status,published_at').eq('term_id', resultTermId).in('enrollment_id', enrollmentIds),
-        supabase.from('student_term_reports').select('id,enrollment_id,term_id,principal_remark,psychomotor_scores,affective_scores,teacher_remark,teacher_id,status,published_at').eq('term_id', resultTermId).in('enrollment_id', enrollmentIds)
+        supabase.from('student_term_reports').select('id,enrollment_id,term_id,principal_remark,psychomotor_scores,affective_scores,teacher_remark,teacher_id,status,published_at').eq('term_id', resultTermId).in('enrollment_id', enrollmentIds),
+        supabase.from('class_subjects').select('class_id,subject_id').eq('class_id', resultClassId)
       ]);
-      const failed = [students, subjects, selectedSubjects, results, reports].find(x => x.error);
+      const failed = [students, subjects, selectedSubjects, results, reports, classSubjects].find(x => x.error);
       if (failed) throw failed.error;
       const studentMap = new Map((students.data || []).map(x => [x.id, x]));
       const subjectMap = new Map((subjects.data || []).map(x => [x.id, x]));
@@ -862,7 +867,8 @@ export default function App() {
         selectedMap.get(x.enrollment_id).push(x.subject_id);
       });
       const chosenClass = resultClasses.find(x => x.id === resultClassId);
-      const sectionSubjects = (subjects.data || []).filter(x => x.school_section === chosenClass?.school_section);
+      const classSubjectIds = new Set((classSubjects.data || []).map(x => x.subject_id));
+       const sectionSubjects = (subjects.data || []).filter(x => classSubjectIds.has(x.id));
       setAdminReportRows(enrollmentList.map(enrollment => {
         const student = studentMap.get(enrollment.student_id) || {};
         const applicable = chosenClass?.school_section === 'senior'
