@@ -1680,10 +1680,10 @@ export default function App() {
                   return <div className="teacher-student-workspace">
                     <div className="student-summary"><strong>{student.student_name}</strong><span>{student.class_name} · {student.school_section==='senior'?'Senior Secondary':student.school_section==='junior'?'Junior Secondary':'Primary'}{student.admission_number ? ' · '+student.admission_number : ''}</span></div>
                     {student.school_section === 'senior' ? <>
-                      <label className="teacher-student-picker">Department<select value={teacherDepartment} onChange={e=>saveTeacherStudentDepartment(e.target.value)}><option value="">Choose department</option>{seniorDepartments.map(dept=><option key={dept.value} value={dept.value}>{dept.label}</option>)}</select></label>
-                      <h3>Subjects this student actually offers</h3><p className="panel-subtext">Choose the exact subjects for this student. Other students in the same department can have different combinations.</p>
-                      <div className="subject-selection-list">{teacherSubjectOptions.map(subject=><label className="subject-selection-item" key={subject.id}><input type="checkbox" checked={teacherSelectedSubjects.includes(subject.id)} disabled={mandatorySeniorSubjectIds(teacherSubjectOptions, teacherDepartment).includes(subject.id)} onChange={e=>setTeacherSelectedSubjects(current=>e.target.checked?[...current,subject.id]:current.filter(id=>id!==subject.id))}/>{subject.name}{mandatorySeniorSubjectIds(teacherSubjectOptions, teacherDepartment).includes(subject.id) ? ' · Compulsory' : ''}</label>)}</div>
-                      <button className="submit-button" type="button" disabled={teacherWorkspaceBusy||!teacherDepartment} onClick={saveTeacherStudentSubjects}>Save this student's subjects</button>
+                      <h3>Senior subject selection</h3>
+                      <p className="panel-subtext">Students choose their own Senior Secondary department and subjects. Once saved, only an administrator can approve a correction.</p>
+                      <p><strong>Department:</strong> {seniorDepartments.find(dept => dept.value === student.department)?.label || student.department || 'Not selected yet'}</p>
+                      <div className="simple-chip-list">{teacherSubjectOptions.filter(subject => teacherSelectedSubjects.includes(subject.id)).map(subject=><span className="simple-chip" key={subject.id}>{subject.name}</span>)}</div>
                     </> : <>
                       <h3>Subjects offered</h3><p className="panel-subtext">Every student in this school section automatically takes all subjects listed below.</p>
                       <div className="simple-chip-list">{teacherSubjectOptions.map(subject=><span className="simple-chip" key={subject.id}>{subject.name}</span>)}</div>
