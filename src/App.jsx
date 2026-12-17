@@ -22,6 +22,7 @@ const adminSections = [
   { id: 'users', icon: Users, title: 'User management', description: 'Create and manage student and teacher accounts.' },
   { id: 'classes', icon: BookOpen, title: 'Classes & subjects', description: 'Organise classes, subjects and teacher assignments.' },
   { id: 'enrolments', icon: Users, title: 'Sessions & enrolment', description: 'Create academic sessions, terms and place students in classes.' },
+  { id: 'senior-subjects', icon: BookOpen, title: 'Senior subject corrections', description: 'Review and correct saved Senior Secondary department choices.' },
   { id: 'results', icon: ClipboardList, title: 'Results management', description: 'Manage assessment marks and publish term results.' },
   { id: 'codes', icon: KeyRound, title: 'Result access codes', description: 'Generate one secure code per student for each term.' },
 ];
@@ -127,6 +128,10 @@ export default function App() {
   const [studentPortalBusy, setStudentPortalBusy] = useState(false);
   const [studentPortalNotice, setStudentPortalNotice] = useState('');
   const [studentResultsUnlocked, setStudentResultsUnlocked] = useState(false);
+  const [seniorCorrectionRows, setSeniorCorrectionRows] = useState([]);
+  const [seniorCorrectionDepartments, setSeniorCorrectionDepartments] = useState({});
+  const [seniorCorrectionBusy, setSeniorCorrectionBusy] = useState(false);
+  const [seniorCorrectionNotice, setSeniorCorrectionNotice] = useState('');
 
 
   async function loadProfile(user) {
@@ -1079,6 +1084,58 @@ export default function App() {
     } finally { setReportSavingId(''); }
   }
 
+  async function loadSeniorSubjectCorrections() {
+    setSeniorCorrectionBusy(true);
+    setSeniorCorrectionNotice('');
+    try {
+      const { data, error } = await supabase.rpc('admin_get_senior_subject_selections');
+      if (error) throw error;
+      const rows = data || [];
+      setSeniorCorrectionRows(rows);
+      setSeniorCorrectionDepartments(Object.fromEntries(
+        [...new Map(rows.map(row => [row.enrollment_id, row])).values()]
+          .map(row => [row.enrollment_id, row.department || ''])
+      ));
+    } catch (error) {
+      setSeniorCorrectionNotice(error?.message || 'Could not load senior subject selections.');
+    } finally {
+      setSeniorCorrectionBusy(false);
+    }
+  }
+
+  useEffect(() => {
+    if (profile?.role === 'admin' && section === 'senior-subjects') loadSeniorSubjectCorrections();
+  }, [profile?.id, section]);
+
+  async function correctSeniorStudentDepartment(row) {
+    const nextDepartment = seniorCorrectionDepartments[row.enrollment_id];
+    if (!nextDepartment || !['science', 'arts', 'commercial'].includes(nextDepartment)) {
+      setSeniorCorrectionNotice('Choose a valid department first.');
+      return;
+    }
+    if (nextDepartment === row.department) {
+      setSeniorCorrectionNotice('This student is already in that department.');
+      return;
+    }
+    const label = seniorDepartments.find(item => item.value === nextDepartment)?.label || nextDepartment;
+    if (!window.confirm(`Correct ${row.student_name}'s department from ${row.department || 'not set'} to ${label}? Existing results will be retained. Subjects required by the new department will be added, compatible electives will be preserved, and old department-only subjects will be removed only when they have no recorded results.`)) return;
+    setSeniorCorrectionBusy(true);
+    setSeniorCorrectionNotice('');
+    try {
+      const { error } = await supabase.rpc('admin_correct_senior_student_department', {
+        target_enrollment_id: row.enrollment_id,
+        target_department: nextDepartment
+      });
+      if (error) throw error;
+      setSeniorCorrectionNotice(`Department corrected for ${row.student_name}. Existing result records were retained.`);
+      await loadSeniorSubjectCorrections();
+    } catch (error) {
+      setSeniorCorrectionNotice(error?.message || 'Could not correct this student’s department.');
+    } finally {
+      setSeniorCorrectionBusy(false);
+    }
+  }
+
   async function addSchoolClass(e) {
     e?.preventDefault?.();
     const name = newClassName.trim();
@@ -1482,6 +1539,22 @@ export default function App() {
                 {codesNotice && <p className="notice" role="status">{codesNotice}</p>}
                 {generatedCodes.length > 0 && <div className="academic-group"><h3>Newly generated codes ({generatedCodes.length})</h3><div className="user-list">{generatedCodes.map(item=><article className="user-row" key={item.student_id}><div><strong>{item.student_name}</strong><span>{item.admission_number || 'No admission number'}</span></div><strong className="access-code-value">{item.access_code}</strong></article>)}</div><div className="panel-heading"><button className="refresh-button" type="button" onClick={()=>navigator.clipboard.writeText(generatedCodes.map(x=>[x.student_name,x.admission_number||'',x.access_code].join('\\t')).join('\\n')).then(()=>setCodesNotice('All generated codes copied. Store and distribute them securely.')).catch(()=>setCodesNotice('Copy was unavailable on this browser. You can select and copy the codes manually.'))}>Copy all codes</button><button className="submit-button" type="button" onClick={printGeneratedCodesPdf}>Print / Save as PDF</button></div></div>}
               </div></details>
+            </div> : section === 'senior-subjects' && isAdmin ? <div className="academic-management">
+              <div className="admin-panel">
+                <div className="panel-heading"><div><h2>Senior subject corrections</h2><p>Only administrators can change a student's saved department. Students cannot edit a saved choice themselves.</p></div><button className="refresh-button" type="button" onClick={loadSeniorSubjectCorrections} disabled={seniorCorrectionBusy}><RefreshCw size={16}/> Refresh</button></div>
+                {seniorCorrectionBusy && !seniorCorrectionRows.length && <p className="empty-state">Loading senior student selections…</p>}
+                {[...new Map(seniorCorrectionRows.map(row => [row.enrollment_id, row])).values()].map(row => <article className="admin-panel result-detail-panel" key={row.enrollment_id}>
+                  <div className="panel-heading"><div><h3>{row.student_name}</h3><p>{row.admission_number || 'No admission number'} · {row.class_name}</p></div><span className="role-chip">{row.department ? (seniorDepartments.find(item => item.value === row.department)?.label || row.department) : 'Not selected'}</span></div>
+                  <p className="panel-subtext">Currently selected: {seniorCorrectionRows.filter(item => item.enrollment_id === row.enrollment_id && item.is_selected).map(item => item.subject_name).join(', ') || 'No subjects saved yet.'}</p>
+                  <div className="stacked-admin-form">
+                    <label>Correct department<select value={seniorCorrectionDepartments[row.enrollment_id] || ''} onChange={event => setSeniorCorrectionDepartments(current => ({...current, [row.enrollment_id]: event.target.value}))}><option value="">Choose department</option>{seniorDepartments.map(dept => <option key={dept.value} value={dept.value}>{dept.label}</option>)}</select></label>
+                  </div>
+                  <button className="submit-button" type="button" disabled={seniorCorrectionBusy || !seniorCorrectionDepartments[row.enrollment_id] || seniorCorrectionDepartments[row.enrollment_id] === row.department} onClick={() => correctSeniorStudentDepartment(row)}>Approve department correction</button>
+                </article>)}
+                {!seniorCorrectionBusy && !seniorCorrectionRows.length && !seniorCorrectionNotice && <p className="empty-state">There are no senior student enrolments in the current academic session.</p>}
+                {seniorCorrectionNotice && <p className="notice" role="status">{seniorCorrectionNotice}</p>}
+                <p className="panel-subtext">The correction keeps compatible electives and any subjects with existing result records. Existing result rows are never deleted.</p>
+              </div>
             </div> : section === 'results' && isAdmin ? <div className="academic-management">
               <details className="admin-panel collapsible-panel" name="admin-page-dropdowns" open><summary className="collapsible-heading"><span><strong>Review class results</strong><small>Review scores, edit reports and publish or reopen class results.</small></span><span className="accordion-indicator" aria-hidden="true">+</span></summary><div className="collapsible-content"><div className="admin-panel"><div className="panel-heading"><div><h2>Review class results</h2><p>Check score entry, correct marks and add the Principal's Remark before publishing.</p></div><button className="refresh-button" type="button" onClick={loadAdminResults} disabled={adminResultsBusy}><RefreshCw size={16}/> Refresh</button></div>
                 <div className="stacked-admin-form">
