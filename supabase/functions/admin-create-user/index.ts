@@ -69,8 +69,8 @@ Deno.serve(async (req) => {
     if (role === "student") {
       const nameParts = fullName.split(/\s+/).filter(Boolean);
       const surname = nameParts[nameParts.length - 1] ?? "";
-      if (surname.length < 4) {
-        return reply({ error: "The surname must contain at least four characters to create the requested student temporary password." }, 400);
+      if (surname.length < 3) {
+        return reply({ error: "The surname must contain at least three characters to create the student temporary password." }, 400);
       }
 
       temporaryPassword = surname + "1234";
