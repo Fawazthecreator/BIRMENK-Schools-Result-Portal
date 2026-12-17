@@ -1368,7 +1368,7 @@ export default function App() {
             </div>}
             {!isStudent && <p className="portal-note"><ShieldCheck size={16} /> Signed in securely through Supabase.</p>}
           </> : isStudent ? <>
-            <button className="back-button" onClick={() => setSection('home')}><ArrowLeft size={17}/> Back to dashboard</button>
+            {(!studentEnrollment || studentEnrollment.school_section !== 'senior' || studentSubjectSelectionSaved) && <button className="back-button" onClick={() => setSection('home')}><ArrowLeft size={17}/> Back to dashboard</button>}
             <span className="portal-kicker">STUDENT PORTAL</span>
             <h1>{section === 'results' ? 'My Results' : section === 'subjects' ? 'My Subjects' : 'My Profile'}</h1>
             {section === 'results' ? <>
