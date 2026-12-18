@@ -415,6 +415,7 @@ button { cursor: pointer; }
   .print-remarks p { margin:0 !important; color:#34443b !important; font-size:6.5pt !important; line-height:1.2 !important; white-space:pre-wrap !important; overflow-wrap:anywhere !important; }
   .print-stamp-area { display:flex !important; align-items:center !important; justify-content:center !important; min-height:75px !important; padding:5px !important; border:1px dashed #82968a !important; border-radius:4px !important; color:#68786e !important; background:#fff !important; }
   .print-stamp-area span { font-size:6.2pt !important; font-weight:bold !important; text-align:center !important; }
+  .print-stamp-area img { display:block !important; width:58px !important; height:58px !important; object-fit:contain !important; margin:5px auto 0 !important; }
   .print-report-footer { display:flex !important; justify-content:space-between !important; align-items:center !important; gap:8px !important; margin-top:7px !important; padding-top:4px !important; border-top:1px solid #dce4de !important; color:#718078 !important; font-size:5.6pt !important; }
   .print-report-footer span:last-child { text-align:right !important; }
 }
