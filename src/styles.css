@@ -298,7 +298,7 @@ button { cursor: pointer; }
 .score-matrix th,.score-matrix td { min-width:112px; text-align:center; white-space:nowrap; }
 .score-matrix th { position:sticky; top:0; z-index:2; white-space:normal; line-height:1.35; }
 .score-matrix th small { display:block; margin-top:4px; color:#84918c; font-size:9px; font-weight:600; }
-.score-matrix .student-name-column { position:sticky; left:0; z-index:3; min-width:185px; max-width:220px; text-align:left; background:#f7faf8; }
+.score-matrix .student-name-column { position:static !important; left:auto !important; z-index:auto !important; min-width:220px; max-width:none; text-align:left; background:#f7faf8; white-space:nowrap; }
 .score-matrix td.student-name-column { background:#fff; }
 .score-matrix tbody tr:hover td.student-name-column,.score-matrix tbody tr.selected-result-row td.student-name-column { background:#f1f8f3; }
 .score-cell-values { font-variant-numeric:tabular-nums; font-size:11px; }
