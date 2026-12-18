@@ -1520,6 +1520,9 @@ export default function App() {
                   </tbody></table>
                   {!studentResultsUnlocked && <p className="print-score-note">Examination scores and final totals are protected. Enter this term's result access code in the student portal to view them.</p>}
                   <div className="print-summary-strip">
+                    <div><span>Overall Total</span><strong>{studentPerformanceSummary?.is_complete ? Number(studentPerformanceSummary.total_score).toFixed(1) : 'Pending'}</strong></div>
+                    <div><span>Overall Average</span><strong>{studentPerformanceSummary?.is_complete ? Number(studentPerformanceSummary.average_score).toFixed(2)+'%' : 'Pending'}</strong></div>
+                    <div><span>Class Position</span><strong>{studentPerformanceSummary?.is_complete ? studentPerformanceSummary.class_position : 'Pending'}</strong></div>
                     <div><span>Subjects Offered</span><strong>{studentCaResults.length}</strong></div>
                     <div><span>Total CA Obtained</span><strong>{studentCaResults.reduce((sum,row)=>sum+(Number(row.ca_score)||0),0)} / {studentCaResults.length*40}</strong></div>
                     <div><span>CA Average</span><strong>{studentCaResults.length?Math.round(studentCaResults.reduce((sum,row)=>sum+(Number(row.ca_score)||0),0)/studentCaResults.length/40*100)+'%':'—'}</strong></div>
