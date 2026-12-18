@@ -1070,7 +1070,7 @@ export default function App() {
         status: row.reportStatus || 'draft', updated_by: profile.id, updated_at: new Date().toISOString()
       }, { onConflict: 'enrollment_id,term_id' });
       if (remarkError) throw remarkError;
-      setAdminResultsNotice("Saved marks and Principal's Remark for " + row.studentName + ".");
+      setAdminResultsNotice("Saved marks and report-card assessments for " + row.studentName + ".");
       await loadAdminResults();
     } catch (error) { setAdminResultsNotice(error?.message || 'Could not save this report.'); }
     finally { setReportSavingId(''); }
@@ -1536,9 +1536,9 @@ export default function App() {
                   <div className="print-remarks-area">
                     <div className="print-remarks">
                       <div><span>CLASS TEACHER'S REMARK</span><p>{studentReportCard.teacher_remark || '—'}</p></div>
-                      <div><span>PRINCIPAL'S REMARK</span><p>{studentReportCard.principal_remark || '—'}</p></div>
+                      <div><span>PRINCIPAL'S REMARK</span><p>{studentPerformanceSummary?.is_complete ? studentPerformanceSummary.principal_remark : 'Pending'}</p></div>
                     </div>
-                    <div className="print-stamp-area"><span>OFFICIAL SCHOOL STAMP</span></div>
+                    <div className="print-stamp-area"><span>OFFICIAL SCHOOL STAMP<img src="/Birmenk%20stamp.png" alt="BIRMENK Schools official stamp" /></span></div>
                   </div>
                   <footer className="print-report-footer"><span>birmenk-schools-result-portal.vercel.app</span><span>Generated: {new Date().toLocaleString()} · Page 1 of 1</span></footer>
                 </section>}
@@ -1642,8 +1642,8 @@ export default function App() {
                     </div>
                     <button className="submit-button" type="button" disabled={reportSavingId===row.enrollmentId||row.reportStatus==='published'} onClick={()=>{const subjects=row.subjects.map(x=>x.subjectId===adminScoreSubjectId?{...x,ca:adminScoreForm.ca,exam:adminScoreForm.exam}:x);saveAdminStudentReport({...row,subjects});}}>Save this subject's scores</button>
                   </>}
-                  <label className="stacked-admin-form">Principal's Remark<textarea rows="3" value={row.principalRemark} onChange={e=>setAdminReportRows(rows=>rows.map(item=>item.enrollmentId===row.enrollmentId?{...item,principalRemark:e.target.value}:item))} placeholder="Enter the principal's remark for this student"/></label>
-                  <div className="panel-heading"><button className="submit-button" type="button" disabled={reportSavingId===row.enrollmentId||row.reportStatus==='published'} onClick={()=>saveAdminStudentReport(row)}>Save all scores & remark</button><span className="admin-role-note">{row.reportStatus==='published'?'Published — reopen the whole class to make corrections.':'Not yet published'}</span></div>
+                  
+                  <div className="panel-heading"><button className="submit-button" type="button" disabled={reportSavingId===row.enrollmentId||row.reportStatus==='published'} onClick={()=>saveAdminStudentReport(row)}>Save scores & assessments</button><span className="admin-role-note">{row.reportStatus==='published'?'Published — reopen the whole class to make corrections.':'Not yet published'}</span></div>
                 </article>})()}
                 {!adminResultsBusy && resultSessionId && resultTermId && resultClassId && !adminReportRows.length && <p className="empty-state">No students are enrolled in this class for the selected academic session.</p>}
                 {adminResultsNotice && <p className="notice" role="status">{adminResultsNotice}</p>}
