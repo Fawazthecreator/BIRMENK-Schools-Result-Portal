@@ -11,9 +11,9 @@ const getAutomaticGrade = total => {
   const score = Number(total);
   if (score < 0 || score > 100) return '—';
   if (score >= 80) return 'A';
-  if (score >= 60) return 'B';
-  if (score >= 50) return 'C';
-  if (score >= 45) return 'D';
+  if (score >= 70) return 'B';
+  if (score >= 60) return 'C';
+  if (score >= 50) return 'D';
   if (score >= 40) return 'E';
   return 'F';
 };
@@ -125,6 +125,7 @@ export default function App() {
   const [studentUnlockedResults, setStudentUnlockedResults] = useState([]);
   const [studentAccessCode, setStudentAccessCode] = useState('');
   const [studentReportCard, setStudentReportCard] = useState(null);
+  const [studentPerformanceSummary, setStudentPerformanceSummary] = useState(null);
   const [studentAnnouncements, setStudentAnnouncements] = useState([]);
   const [studentPortalBusy, setStudentPortalBusy] = useState(false);
   const [studentPortalNotice, setStudentPortalNotice] = useState('');
@@ -431,21 +432,26 @@ export default function App() {
     setStudentPortalBusy(true); setStudentPortalNotice('');
     setStudentResultsUnlocked(false); setStudentUnlockedResults([]); setStudentAccessCode('');
     setStudentReportCard(null);
+    setStudentPerformanceSummary(null);
     try {
       const [
         { data: caRows, error: caError },
         { data: reportRows, error: reportError },
-        { data: unlockedRows, error: unlockError }
+        { data: unlockedRows, error: unlockError },
+        { data: performanceRows, error: performanceError }
       ] = await Promise.all([
         supabase.rpc('get_student_ca_results', { target_term_id: termId }),
         supabase.rpc('student_get_published_report_card', { target_term_id: termId }),
-        supabase.rpc('get_student_unlocked_results', { target_term_id: termId, submitted_code: null })
+        supabase.rpc('get_student_unlocked_results', { target_term_id: termId, submitted_code: null }),
+        supabase.rpc('student_get_term_performance_summary', { target_term_id: termId })
       ]);
       if (caError) throw caError;
       if (reportError) throw reportError;
+      if (performanceError) throw performanceError;
       if (unlockError && !unlockError.message?.includes('A result access code is required')) throw unlockError;
       setStudentCaResults(caRows || []);
       setStudentReportCard(reportRows?.[0] || null);
+      setStudentPerformanceSummary(performanceRows?.[0] || null);
       if (!unlockError) {
         setStudentUnlockedResults(unlockedRows || []);
         setStudentResultsUnlocked(true);
@@ -455,6 +461,7 @@ export default function App() {
       }
     } catch (error) {
       setStudentCaResults([]);
+      setStudentPerformanceSummary(null);
       setStudentPortalNotice(error?.message || 'Could not load published results for this term.');
     } finally { setStudentPortalBusy(false); }
   }
@@ -1483,9 +1490,9 @@ export default function App() {
                 <label className="teacher-student-picker">Academic term<select value={studentTermId} onChange={e=>setStudentTermId(e.target.value)}><option value="">Select term</option>{studentTermOptions.map(term=><option key={term.id} value={term.id}>{term.name}{term.is_current?' · Current':''}</option>)}</select></label>
                 {studentPortalBusy ? <p className="empty-state">Loading results…</p> : <>
                   <h2>Term report card & subject results</h2>
-                  {studentCaResults.length ? <div className="results-roster-table"><table><thead><tr><th>Subject</th><th>CA / 40</th><th>Exam / 60</th><th>Total / 100</th><th>Grade</th></tr></thead><tbody>{studentCaResults.map(row=>{const unlocked=studentUnlockedResults.find(x=>x.subject_id===row.subject_id);const total=studentResultsUnlocked?unlocked?.total_score:null;return <tr key={row.result_id}><td>{row.subject_name}</td><td>{row.ca_score ?? '—'}</td><td>{studentResultsUnlocked?(unlocked?.exam_score ?? '—'):'Locked'}</td><td>{studentResultsUnlocked?(total ?? '—'):'Locked'}</td><td>{studentResultsUnlocked?getAutomaticGrade(total):'Locked'}</td></tr>})}</tbody></table></div> : <p className="empty-state">No published results are available for this term yet.</p>}
+                  {studentPerformanceSummary && <div className="student-performance-summary"><h3>Overall performance</h3><div className="student-attendance-grid"><article><span>Total score</span><strong>{studentPerformanceSummary.is_complete ? Number(studentPerformanceSummary.total_score).toFixed(1) : 'Pending'}</strong></article><article><span>Overall average</span><strong>{studentPerformanceSummary.is_complete ? Number(studentPerformanceSummary.average_score).toFixed(2) + '%' : 'Pending'}</strong></article><article><span>Class position</span><strong>{studentPerformanceSummary.is_complete ? studentPerformanceSummary.class_position : 'Pending'}</strong></article></div><p><strong>Principal's remark:</strong> {studentPerformanceSummary.principal_remark || 'Pending'}</p></div>}{studentCaResults.length ? <div className="results-roster-table"><table><thead><tr><th>Subject</th><th>CA / 40</th><th>Exam / 60</th><th>Total / 100</th><th>Grade</th></tr></thead><tbody>{studentCaResults.map(row=>{const unlocked=studentUnlockedResults.find(x=>x.subject_id===row.subject_id);const total=studentResultsUnlocked?unlocked?.total_score:null;return <tr key={row.result_id}><td>{row.subject_name}</td><td>{row.ca_score ?? '—'}</td><td>{studentResultsUnlocked?(unlocked?.exam_score ?? '—'):'Locked'}</td><td>{studentResultsUnlocked?(total ?? '—'):'Locked'}</td><td>{studentResultsUnlocked?getAutomaticGrade(total):'Locked'}</td></tr>})}</tbody></table></div> : <p className="empty-state">No published results are available for this term yet.</p>}
                   {!studentResultsUnlocked && studentTermId && <div className="student-code-unlock"><h3>Result access code</h3><p>Enter the code issued to you by the school to unlock your examination scores and totals for this term. You can enter it here even if your CA scores have not appeared yet.</p><label>Term result access code<input value={studentAccessCode} onChange={e=>setStudentAccessCode(e.target.value.toUpperCase())} placeholder="Enter your access code" autoComplete="off"/></label><button className="submit-button" type="button" disabled={studentPortalBusy} onClick={unlockStudentResults}>Unlock results</button></div>}
-                  {!studentReportCard && <p className="empty-state">Your report card has not been published for this term yet. Once the school publishes it, your attendance, assessments and teachers’ remarks will appear here.</p>}{studentReportCard && <div className="student-report-details"><h2>Published report card details</h2><div className="student-attendance-grid"><article><span>Days school opened</span><strong>{studentReportCard.days_school_opened ?? '—'}</strong></article><article><span>Days attended</span><strong>{studentReportCard.days_attended ?? '—'}</strong></article></div><h3>Psychomotor assessment</h3><ul>{Object.entries(studentReportCard.psychomotor_scores || {}).map(([name,score])=><li key={name}>{name}: <strong>{score}</strong></li>)}</ul><h3>Affective behaviour</h3><ul>{Object.entries(studentReportCard.affective_scores || {}).map(([name,score])=><li key={name}>{name}: <strong>{score}</strong></li>)}</ul><p><strong>Class teacher:</strong> {studentReportCard.teacher_name || '—'}</p><p><strong>Class teacher's remark:</strong> {studentReportCard.teacher_remark || '—'}</p><p><strong>Principal's remark:</strong> {studentReportCard.principal_remark || '—'}</p></div>}
+                  {!studentReportCard && <p className="empty-state">Your report card has not been published for this term yet. Once the school publishes it, your attendance, assessments and teachers’ remarks will appear here.</p>}{studentReportCard && <div className="student-report-details"><h2>Published report card details</h2><div className="student-attendance-grid"><article><span>Days school opened</span><strong>{studentReportCard.days_school_opened ?? '—'}</strong></article><article><span>Days attended</span><strong>{studentReportCard.days_attended ?? '—'}</strong></article></div><h3>Psychomotor assessment</h3><ul>{Object.entries(studentReportCard.psychomotor_scores || {}).map(([name,score])=><li key={name}>{name}: <strong>{score}</strong></li>)}</ul><h3>Affective behaviour</h3><ul>{Object.entries(studentReportCard.affective_scores || {}).map(([name,score])=><li key={name}>{name}: <strong>{score}</strong></li>)}</ul><p><strong>Class teacher:</strong> {studentReportCard.teacher_name || '—'}</p><p><strong>Class teacher's remark:</strong> {studentReportCard.teacher_remark || '—'}</p><p><strong>Principal's remark:</strong> {studentPerformanceSummary?.is_complete ? studentPerformanceSummary.principal_remark : 'Pending'}</p></div>}
                 </>}
                 {studentPortalNotice && <p className="notice" role="status">{studentPortalNotice}</p>}
                 {studentReportCard && <button className="submit-button student-print-trigger" type="button" onClick={() => window.print()}><Printer size={17}/> Print report card</button>}
