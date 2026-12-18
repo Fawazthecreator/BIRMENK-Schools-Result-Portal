@@ -1509,7 +1509,7 @@ export default function App() {
                 {studentReportCard && <button className="submit-button student-print-trigger" type="button" onClick={() => window.print()}><Printer size={17}/> Print report card</button>}
                 {studentReportCard && <section className="student-print-sheet">
                   <header className="print-school-header">
-                    <div className="print-school-crest"><img src="/birmenk-logo.PNG" alt="BIRMENK Schools crest" /></div>
+                    <img className="print-school-logo" src="/birmenk-logo.PNG" alt="BIRMENK Schools logo" />
                     <div className="print-school-heading">
                       <h1>BIRMENK SCHOOLS</h1>
                       <p>{/creche|nursery|primary|basic/i.test(studentEnrollment?.class_name || '') ? 'Funmi Precious Street, Victory Estate, Econet Bus Stop, Off Lafenwa Itele, Ota, Ogun State.' : 'Deacon Babalola Street, Victory Estate, Off Lafenwa/Itele Road, Econet Bus Stop, Ayetoro Itele, Ota, Ogun State.'}</p>
