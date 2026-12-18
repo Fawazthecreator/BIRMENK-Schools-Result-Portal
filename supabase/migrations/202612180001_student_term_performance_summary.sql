@@ -21,6 +21,8 @@ as $$
     join public.classes c on c.id = se.class_id
     join public.profiles p on p.id = se.student_id
     join public.terms t on t.id = target_term_id and t.session_id = se.session_id
+    join public.student_term_reports report on report.enrollment_id = se.id
+      and report.term_id = target_term_id and report.status = 'published'
     where se.student_id = auth.uid()
       and p.role = 'student'
       and coalesce(p.is_active, true)
