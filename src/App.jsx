@@ -24,14 +24,14 @@ const getSubjectPercentage = (ca, exam) => {
   const hasExam = exam !== null && exam !== undefined && exam !== '';
   if (!hasCa && !hasExam) return null;
 
-  const caScore = hasCa ? Number(ca) : null;
-  const examScore = hasExam ? Number(exam) : null;
-  if (hasCa && (!Number.isFinite(caScore) || caScore < 0 || caScore > 40)) return null;
-  if (hasExam && (!Number.isFinite(examScore) || examScore < 0 || examScore > 60)) return null;
+  const caScore = hasCa ? Number(ca) : 0;
+  const examScore = hasExam ? Number(exam) : 0;
+  if ((hasCa && (!Number.isFinite(caScore) || caScore < 0 || caScore > 40)) ||
+      (hasExam && (!Number.isFinite(examScore) || examScore < 0 || examScore > 60))) return null;
 
-  if (hasCa && hasExam) return caScore + examScore;
-  if (hasCa) return (caScore / 40) * 100;
-  return (examScore / 60) * 100;
+  // CA and Exam retain their actual marks out of the combined 100.
+  // A missing component contributes zero; it is never rescaled.
+  return caScore + examScore;
 };
 const getAutomaticGrade = total => {
   if (total === null || total === undefined || total === '' || !Number.isFinite(Number(total))) return '—';
