@@ -755,8 +755,13 @@ export default function App() {
           const offered = (subjectsByStudent[student.enrollment_id] || []).map(subject => subject.subject_id);
           const scores = {};
           offered.forEach(subjectId => { scores[subjectId] = scoreMap.get(`${student.enrollment_id}:${subjectId}`) || null; });
-          return { ...student, offeredSubjectIds: offered, scores };
+          const complete = offered.length > 0 && offered.every(id => scores[id]?.ca_score != null && scores[id]?.exam_score != null);
+          const overallPercentage = complete ? offered.reduce((sum, id) => sum + Number(scores[id].ca_score) + Number(scores[id].exam_score), 0) / offered.length : null;
+          return { ...student, studentName: student.student_name, admissionNumber: student.admission_number || '', subjects: offered.map(id => ({ subjectId: id, ca: scores[id]?.ca_score ?? '', exam: scores[id]?.exam_score ?? '' })), overallPercentage, classPosition: null, offeredSubjectIds: offered, scores };
         });
+        const ranked = matrix.filter(row => row.overallPercentage != null).slice().sort((a,b) => b.overallPercentage-a.overallPercentage);
+        let previous = null; let position = 0;
+        ranked.forEach((row,index) => { position = previous !== null && row.overallPercentage === previous ? position : index + 1; row.classPosition = position; previous = row.overallPercentage; });
         if (active) {
           setTeacherClassSubjectColumns(columns);
           setTeacherClassScoreRows(matrix);
