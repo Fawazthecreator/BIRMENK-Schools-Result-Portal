@@ -90,6 +90,7 @@ export default function App() {
   const [studentEditForm, setStudentEditForm] = useState({ full_name: '', email: '', admission_number: '' });
   const [userBusy, setUserBusy] = useState(false);
   const [userCategory, setUserCategory] = useState('active-students');
+  const [adminStudentSearch, setAdminStudentSearch] = useState('');
   const [schoolClasses, setSchoolClasses] = useState([]);
   const [schoolSubjects, setSchoolSubjects] = useState([]);
   const [schoolTeachers, setSchoolTeachers] = useState([]);
