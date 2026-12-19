@@ -1,6 +1,6 @@
 -- Allow partial publication and calculate performance from assessments actually entered.
--- A lone CA is converted from /40 to a percentage; a lone exam is converted from /60.
--- When both are present, their scores are added as a /100 subject result.
+-- CA and Exam keep their actual marks: CA /40 plus Exam /60.
+-- A missing component contributes zero; a subject with neither score is excluded.
 
 create or replace function public.admin_publish_student_term_report(
   target_enrollment_id uuid,
@@ -97,10 +97,8 @@ as $$
   subject_results as (
     select e.enrollment_id, rs.subject_id, r.ca_score, r.exam_score,
       case
-        when r.ca_score is not null and r.exam_score is not null
-          then r.ca_score + r.exam_score
-        when r.ca_score is not null then (r.ca_score / 40.0) * 100.0
-        when r.exam_score is not null then (r.exam_score / 60.0) * 100.0
+        when r.ca_score is not null or r.exam_score is not null
+          then coalesce(r.ca_score, 0) + coalesce(r.exam_score, 0)
         else null
       end as subject_percentage
     from cohort e
