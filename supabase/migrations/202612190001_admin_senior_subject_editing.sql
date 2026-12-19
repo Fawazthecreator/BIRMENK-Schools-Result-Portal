@@ -73,8 +73,10 @@ set search_path = ''
 as $$
 declare
   target_student_id uuid;
+  target_department text;
   previous_ids uuid[] := '{}';
   final_ids uuid[] := '{}';
+  required_ids uuid[] := '{}';
   removed_ids uuid[] := '{}';
 begin
   if not exists (
@@ -88,8 +90,8 @@ begin
     raise exception 'Select at least one Senior Secondary subject.';
   end if;
 
-  select se.student_id
-    into target_student_id
+  select se.student_id, se.department
+    into target_student_id, target_department
   from public.student_enrollments se
   join public.classes c on c.id = se.class_id
   join public.academic_sessions ac on ac.id = se.session_id and ac.is_current = true
@@ -113,9 +115,31 @@ begin
     raise exception 'Every selected subject must belong to the Senior Secondary subject list.';
   end if;
 
+  if target_department not in ('science', 'arts', 'commercial') then
+    raise exception 'Save a valid department before editing this student''s subjects.';
+  end if;
+
+  select coalesce(array_agg(s.id), '{}'::uuid[])
+    into required_ids
+  from public.subjects s
+  where s.school_section = 'senior'
+    and (
+      lower(trim(s.name)) in (
+        'economics','mathematics','maths','english','english language',
+        'digital technologies','civic education','trade subject'
+      )
+      or (target_department = 'science' and lower(trim(s.name)) in ('physics','chemistry','biology'))
+      or (target_department = 'arts' and lower(trim(s.name)) in ('literature in english','government','yoruba','christian religious studies (crs)'))
+      or (target_department = 'commercial' and lower(trim(s.name)) in ('accounting','commerce','marketing'))
+    );
+
+  if cardinality(required_ids) < 9 then
+    raise exception 'One or more compulsory subjects are missing from the Senior Secondary subject list. Check the subject setup before saving.';
+  end if;
+
   select coalesce(array_agg(distinct chosen.subject_id), '{}'::uuid[])
     into final_ids
-  from unnest(target_subject_ids) as chosen(subject_id);
+  from unnest(target_subject_ids || required_ids) as chosen(subject_id);
 
   select coalesce(array_agg(es.subject_id), '{}'::uuid[])
     into previous_ids
