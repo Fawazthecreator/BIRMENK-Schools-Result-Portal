@@ -29,6 +29,25 @@ const getAutomaticGrade = total => {
   if (score >= 40) return 'E';
   return 'F';
 };
+const printScoreListPdf = ({ title, className, sessionName, termName, rows, subjects }) => {
+  const win = window.open('', '_blank');
+  if (!win) { window.alert('Allow pop-ups to print the PDF score list.'); return; }
+  const esc = value => String(value ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  const headers = ['Student', 'Admission no.', 'Overall %', 'Position'].concat(subjects.map(x => x.name));
+  const body = rows.map(row => {
+    const cells = subjects.map(subject => {
+      const score = row.subjects.find(item => item.subjectId === subject.id);
+      if (!score) return '<td>—</td>';
+      const total = score.ca !== '' && score.ca != null && score.exam !== '' && score.exam != null ? Number(score.ca) + Number(score.exam) : null;
+      return '<td>' + (total == null ? 'Pending' : esc(score.ca) + ' / ' + esc(score.exam) + ' / ' + total) + '</td>';
+    }).join('');
+    return '<tr><td>' + esc(row.studentName) + '</td><td>' + esc(row.admissionNumber || '—') + '</td><td>' + (row.overallPercentage == null ? 'Pending' : row.overallPercentage.toFixed(2) + '%') + '</td><td>' + (row.classPosition || 'Pending') + '</td>' + cells + '</tr>';
+  }).join('');
+  win.document.write('<html><head><title>' + esc(title) + '</title><style>@page{size:A4 landscape;margin:10mm}body{font-family:Arial}table{border-collapse:collapse;width:100%;font-size:9px}th,td{border:1px solid #777;padding:5px}th{background:#eee}</style></head><body><h2>' + esc(title) + '</h2><p>' + esc(className) + ' · ' + esc(sessionName) + ' · ' + esc(termName) + '</p><table><thead><tr>' + headers.map(x => '<th>' + esc(x) + '</th>').join('') + '</tr></thead><tbody>' + body + '</tbody></table><p>Generated ' + esc(new Date().toLocaleString()) + '</p></body></html>');
+  win.document.close();
+  win.focus();
+  win.print();
+};
 const getPrincipalRemark = average => {
   if (average === null || average === undefined || average === '' || !Number.isFinite(Number(average))) return 'Pending';
   const score = Number(average);
