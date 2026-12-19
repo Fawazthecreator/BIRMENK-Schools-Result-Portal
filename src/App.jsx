@@ -142,7 +142,9 @@ export default function App() {
   const [studentPortalNotice, setStudentPortalNotice] = useState('');
   const [studentResultsUnlocked, setStudentResultsUnlocked] = useState(false);
   const [seniorCorrectionRows, setSeniorCorrectionRows] = useState([]);
+  const [seniorCorrectionSubjects, setSeniorCorrectionSubjects] = useState([]);
   const [seniorCorrectionDepartments, setSeniorCorrectionDepartments] = useState({});
+  const [seniorCorrectionSelections, setSeniorCorrectionSelections] = useState({});
   const [seniorCorrectionBusy, setSeniorCorrectionBusy] = useState(false);
   const [seniorCorrectionNotice, setSeniorCorrectionNotice] = useState('');
 
@@ -1150,13 +1152,20 @@ export default function App() {
     setSeniorCorrectionBusy(true);
     setSeniorCorrectionNotice('');
     try {
-      const { data, error } = await supabase.rpc('admin_get_senior_subject_selections');
-      if (error) throw error;
-      const rows = data || [];
+      const [studentsResult, subjectsResult] = await Promise.all([
+        supabase.rpc('admin_get_senior_subject_correction_students'),
+        supabase.from('subjects').select('id,name').eq('school_section', 'senior').order('name')
+      ]);
+      if (studentsResult.error) throw studentsResult.error;
+      if (subjectsResult.error) throw subjectsResult.error;
+      const rows = studentsResult.data || [];
       setSeniorCorrectionRows(rows);
+      setSeniorCorrectionSubjects(subjectsResult.data || []);
       setSeniorCorrectionDepartments(Object.fromEntries(
-        [...new Map(rows.map(row => [row.enrollment_id, row])).values()]
-          .map(row => [row.enrollment_id, row.department || ''])
+        rows.map(row => [row.enrollment_id, row.department || ''])
+      ));
+      setSeniorCorrectionSelections(Object.fromEntries(
+        rows.map(row => [row.enrollment_id, row.selected_subject_ids || []])
       ));
     } catch (error) {
       setSeniorCorrectionNotice(error?.message || 'Could not load senior subject selections.');
@@ -1193,6 +1202,40 @@ export default function App() {
       await loadSeniorSubjectCorrections();
     } catch (error) {
       setSeniorCorrectionNotice(error?.message || 'Could not correct this student’s department.');
+    } finally {
+      setSeniorCorrectionBusy(false);
+    }
+  }
+
+  async function saveSeniorStudentSubjects(row) {
+    const selectedIds = seniorCorrectionSelections[row.enrollment_id] || [];
+    if (!selectedIds.length) {
+      setSeniorCorrectionNotice('Select at least one subject for this student.');
+      return;
+    }
+    const currentIds = row.selected_subject_ids || [];
+    if (selectedIds.length === currentIds.length && selectedIds.every(id => currentIds.includes(id))) {
+      setSeniorCorrectionNotice('No subject changes to save for this student.');
+      return;
+    }
+    const removedNames = currentIds.filter(id => !selectedIds.includes(id))
+      .map(id => seniorCorrectionSubjects.find(subject => subject.id === id)?.name || 'an existing subject');
+    const warning = removedNames.length
+      ? ` Removed subjects with existing result records cannot be deleted; the save will be rejected if any are in use.`
+      : '';
+    if (!window.confirm(`Save the subject selection for ${row.student_name}?${warning}`)) return;
+    setSeniorCorrectionBusy(true);
+    setSeniorCorrectionNotice('');
+    try {
+      const { error } = await supabase.rpc('admin_correct_senior_student_subjects', {
+        target_enrollment_id: row.enrollment_id,
+        target_subject_ids: selectedIds
+      });
+      if (error) throw error;
+      setSeniorCorrectionNotice(`Subjects updated successfully for ${row.student_name}. Existing result records were protected.`);
+      await loadSeniorSubjectCorrections();
+    } catch (error) {
+      setSeniorCorrectionNotice(error?.message || 'Could not update this student’s subjects.');
     } finally {
       setSeniorCorrectionBusy(false);
     }
@@ -1610,17 +1653,28 @@ export default function App() {
               <div className="admin-panel">
                 <div className="panel-heading"><div><h2>Senior subject corrections</h2><p>Only administrators can change a student's saved department. Students cannot edit a saved choice themselves.</p></div><button className="refresh-button" type="button" onClick={loadSeniorSubjectCorrections} disabled={seniorCorrectionBusy}><RefreshCw size={16}/> Refresh</button></div>
                 {seniorCorrectionBusy && !seniorCorrectionRows.length && <p className="empty-state">Loading senior student selections…</p>}
-                {[...new Map(seniorCorrectionRows.map(row => [row.enrollment_id, row])).values()].map(row => <details className="admin-panel result-detail-panel senior-correction-item" name="senior-student-corrections" key={row.enrollment_id}>
+                {seniorCorrectionRows.map(row => <details className="admin-panel result-detail-panel senior-correction-item" name="senior-student-corrections" key={row.enrollment_id}>
                   <summary className="collapsible-heading senior-correction-summary">
                     <span><strong>{row.student_name}</strong><small>{row.admission_number || 'No admission number'} · {row.class_name} · {row.department ? (seniorDepartments.find(item => item.value === row.department)?.label || row.department) : 'Department not selected'}</small></span>
                     <span className="senior-correction-menu" aria-label="Open student correction menu"><Menu size={20}/></span>
                   </summary>
                   <div className="collapsible-content">
-                    <p className="panel-subtext"><strong>Currently selected subjects:</strong> {seniorCorrectionRows.filter(item => item.enrollment_id === row.enrollment_id && item.is_selected).map(item => item.subject_name).join(', ') || 'No subjects saved yet.'}</p>
+                    <p className="panel-subtext"><strong>Currently selected subjects:</strong> {(seniorCorrectionSelections[row.enrollment_id] || []).map(id => seniorCorrectionSubjects.find(subject => subject.id === id)?.name).filter(Boolean).join(', ') || 'No subjects saved yet.'}</p>
                     <div className="stacked-admin-form">
                       <label>Correct department<select value={seniorCorrectionDepartments[row.enrollment_id] || ''} onChange={event => setSeniorCorrectionDepartments(current => ({...current, [row.enrollment_id]: event.target.value}))}><option value="">Choose department</option>{seniorDepartments.map(dept => <option key={dept.value} value={dept.value}>{dept.label}</option>)}</select></label>
                     </div>
                     <button className="submit-button" type="button" disabled={seniorCorrectionBusy || !seniorCorrectionDepartments[row.enrollment_id] || seniorCorrectionDepartments[row.enrollment_id] === row.department} onClick={() => correctSeniorStudentDepartment(row)}>Approve department correction</button>
+                    <div className="academic-group">
+                      <h3>Edit individual subjects</h3>
+                      <p className="panel-subtext">Select the subjects this student should offer. Subjects with existing result records cannot be removed.</p>
+                      <div className="subject-admin-list">
+                        {seniorCorrectionSubjects.map(subject => <label className="subject-admin-row" key={subject.id}>
+                          <span className="subject-admin-name"><strong>{subject.name}</strong></span>
+                          <input type="checkbox" checked={(seniorCorrectionSelections[row.enrollment_id] || []).includes(subject.id)} disabled={seniorCorrectionBusy} onChange={event => setSeniorCorrectionSelections(current => ({...current, [row.enrollment_id]: event.target.checked ? [...(current[row.enrollment_id] || []), subject.id] : (current[row.enrollment_id] || []).filter(id => id !== subject.id)}))}/>
+                        </label>)}
+                      </div>
+                      <button className="submit-button" type="button" disabled={seniorCorrectionBusy} onClick={() => saveSeniorStudentSubjects(row)}>Save subject changes</button>
+                    </div>
                   </div>
                 </details>)}
                 {!seniorCorrectionBusy && !seniorCorrectionRows.length && !seniorCorrectionNotice && <p className="empty-state">There are no senior student enrolments in the current academic session.</p>}
