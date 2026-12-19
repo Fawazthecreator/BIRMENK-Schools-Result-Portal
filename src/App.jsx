@@ -23,7 +23,15 @@ const getSubjectPercentage = (ca, exam) => {
   const hasCa = ca !== null && ca !== undefined && ca !== '';
   const hasExam = exam !== null && exam !== undefined && exam !== '';
   if (!hasCa && !hasExam) return null;
-  return (hasCa ? Number(ca) / 40 * 100 : 0) * (hasCa ? 1 : 0) + (hasExam ? Number(exam) / 60 * 100 : 0) * (hasExam ? 1 : 0);
+
+  const caScore = hasCa ? Number(ca) : null;
+  const examScore = hasExam ? Number(exam) : null;
+  if (hasCa && (!Number.isFinite(caScore) || caScore < 0 || caScore > 40)) return null;
+  if (hasExam && (!Number.isFinite(examScore) || examScore < 0 || examScore > 60)) return null;
+
+  if (hasCa && hasExam) return caScore + examScore;
+  if (hasCa) return (caScore / 40) * 100;
+  return (examScore / 60) * 100;
 };
 const getAutomaticGrade = total => {
   if (total === null || total === undefined || total === '' || !Number.isFinite(Number(total))) return '—';
