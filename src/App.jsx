@@ -6,6 +6,18 @@ const roles = ['Student', 'Teacher', 'Admin'];
 const psychomotorTraits = ['Handwriting', 'Sports', 'Drawing', 'Hand coordination'];
 const affectiveTraits = ['Punctuality', 'Neatness', 'Honesty', 'Cooperation', 'Attentiveness', 'Respect'];
 const makeTraitScores = traits => Object.fromEntries(traits.map(trait => [trait, '']));
+const seniorCommonCompulsoryNames = ['economics', 'mathematics', 'maths', 'english', 'english language', 'digital technologies', 'civic education', 'trade subject'];
+const seniorDepartmentCompulsoryNames = {
+  science: ['physics', 'chemistry', 'biology'],
+  arts: ['literature in english', 'government', 'yoruba', 'christian religious studies (crs)'],
+  commercial: ['accounting', 'commerce', 'marketing']
+};
+const getCompulsorySeniorSubjectIds = (subjects, department) => {
+  if (!department || !seniorDepartmentCompulsoryNames[department]) return [];
+  const requiredNames = [...seniorCommonCompulsoryNames, ...seniorDepartmentCompulsoryNames[department]];
+  return subjects.filter(subject => requiredNames.includes(String(subject.name || '').trim().toLowerCase())).map(subject => subject.id);
+};
+
 const getAutomaticGrade = total => {
   if (total === null || total === undefined || total === '' || !Number.isFinite(Number(total))) return '—';
   const score = Number(total);
@@ -1164,8 +1176,12 @@ export default function App() {
       setSeniorCorrectionDepartments(Object.fromEntries(
         rows.map(row => [row.enrollment_id, row.department || ''])
       ));
+      const availableSubjects = subjectsResult.data || [];
       setSeniorCorrectionSelections(Object.fromEntries(
-        rows.map(row => [row.enrollment_id, row.selected_subject_ids || []])
+        rows.map(row => {
+          const compulsoryIds = getCompulsorySeniorSubjectIds(availableSubjects, row.department);
+          return [row.enrollment_id, [...new Set([...(row.selected_subject_ids || []), ...compulsoryIds])]];
+        })
       ));
     } catch (error) {
       setSeniorCorrectionNotice(error?.message || 'Could not load senior subject selections.');
@@ -1208,7 +1224,17 @@ export default function App() {
   }
 
   async function saveSeniorStudentSubjects(row) {
-    const selectedIds = seniorCorrectionSelections[row.enrollment_id] || [];
+    const department = seniorCorrectionDepartments[row.enrollment_id] || row.department;
+    if (!department) {
+      setSeniorCorrectionNotice('Choose and save the student’s department before editing subjects.');
+      return;
+    }
+    if (department !== row.department) {
+      setSeniorCorrectionNotice('Save the department correction first. The compulsory subjects will then update automatically.');
+      return;
+    }
+    const compulsoryIds = getCompulsorySeniorSubjectIds(seniorCorrectionSubjects, department);
+    const selectedIds = [...new Set([...(seniorCorrectionSelections[row.enrollment_id] || []), ...compulsoryIds])];
     if (!selectedIds.length) {
       setSeniorCorrectionNotice('Select at least one subject for this student.');
       return;
@@ -1661,19 +1687,38 @@ export default function App() {
                   <div className="collapsible-content">
                     <p className="panel-subtext"><strong>Currently selected subjects:</strong> {(seniorCorrectionSelections[row.enrollment_id] || []).map(id => seniorCorrectionSubjects.find(subject => subject.id === id)?.name).filter(Boolean).join(', ') || 'No subjects saved yet.'}</p>
                     <div className="stacked-admin-form">
-                      <label>Correct department<select value={seniorCorrectionDepartments[row.enrollment_id] || ''} onChange={event => setSeniorCorrectionDepartments(current => ({...current, [row.enrollment_id]: event.target.value}))}><option value="">Choose department</option>{seniorDepartments.map(dept => <option key={dept.value} value={dept.value}>{dept.label}</option>)}</select></label>
+                      <label>Correct department<select value={seniorCorrectionDepartments[row.enrollment_id] || ''} onChange={event => {
+                        const nextDepartment = event.target.value;
+                        const requiredIds = getCompulsorySeniorSubjectIds(seniorCorrectionSubjects, nextDepartment);
+                        const allDepartmentSpecificIds = [...new Set(Object.values(seniorDepartmentCompulsoryNames).flat())];
+                        const commonIds = getCompulsorySeniorSubjectIds(seniorCorrectionSubjects, 'science').filter(id => {
+                          const subject = seniorCorrectionSubjects.find(item => item.id === id);
+                          return subject && seniorCommonCompulsoryNames.includes(subject.name.trim().toLowerCase());
+                        });
+                        const nextOptionalIds = (seniorCorrectionSelections[row.enrollment_id] || []).filter(id => {
+                          const subject = seniorCorrectionSubjects.find(item => item.id === id);
+                          return subject && !allDepartmentSpecificIds.includes(subject.name.trim().toLowerCase());
+                        });
+                        setSeniorCorrectionDepartments(current => ({...current, [row.enrollment_id]: nextDepartment}));
+                        setSeniorCorrectionSelections(current => ({...current, [row.enrollment_id]: [...new Set([...commonIds, ...requiredIds, ...nextOptionalIds])]}));
+                      }}><option value="">Choose department</option>{seniorDepartments.map(dept => <option key={dept.value} value={dept.value}>{dept.label}</option>)}</select></label>
                     </div>
                     <button className="submit-button" type="button" disabled={seniorCorrectionBusy || !seniorCorrectionDepartments[row.enrollment_id] || seniorCorrectionDepartments[row.enrollment_id] === row.department} onClick={() => correctSeniorStudentDepartment(row)}>Approve department correction</button>
                     <div className="academic-group">
                       <h3>Edit individual subjects</h3>
-                      <p className="panel-subtext">Select the subjects this student should offer. Subjects with existing result records cannot be removed.</p>
+                      <p className="panel-subtext">Compulsory subjects for the selected department are checked automatically and locked. Only electives can be ticked or unticked. Save the department correction first if you change the department above.</p>
                       <div className="subject-admin-list">
-                        {seniorCorrectionSubjects.map(subject => <label className="subject-admin-row" key={subject.id}>
-                          <span className="subject-admin-name"><strong>{subject.name}</strong></span>
-                          <input type="checkbox" checked={(seniorCorrectionSelections[row.enrollment_id] || []).includes(subject.id)} disabled={seniorCorrectionBusy} onChange={event => setSeniorCorrectionSelections(current => ({...current, [row.enrollment_id]: event.target.checked ? [...(current[row.enrollment_id] || []), subject.id] : (current[row.enrollment_id] || []).filter(id => id !== subject.id)}))}/>
-                        </label>)}
+                        {seniorCorrectionSubjects.map(subject => {
+                          const department = seniorCorrectionDepartments[row.enrollment_id] || row.department;
+                          const compulsory = getCompulsorySeniorSubjectIds(seniorCorrectionSubjects, department).includes(subject.id);
+                          const selected = compulsory || (seniorCorrectionSelections[row.enrollment_id] || []).includes(subject.id);
+                          return <label className="subject-admin-row" key={subject.id}>
+                            <span className="subject-admin-name"><strong>{subject.name}</strong>{compulsory && <small>Compulsory</small>}</span>
+                            <input type="checkbox" checked={selected} disabled={seniorCorrectionBusy || compulsory || !department} onChange={event => setSeniorCorrectionSelections(current => ({...current, [row.enrollment_id]: event.target.checked ? [...(current[row.enrollment_id] || []), subject.id] : (current[row.enrollment_id] || []).filter(id => id !== subject.id)}))}/>
+                          </label>;
+                        })}
                       </div>
-                      <button className="submit-button" type="button" disabled={seniorCorrectionBusy} onClick={() => saveSeniorStudentSubjects(row)}>Save subject changes</button>
+                      <button className="submit-button" type="button" disabled={seniorCorrectionBusy || !seniorCorrectionDepartments[row.enrollment_id] || seniorCorrectionDepartments[row.enrollment_id] !== row.department} onClick={() => saveSeniorStudentSubjects(row)}>Save subject changes</button>
                     </div>
                   </div>
                 </details>)}
