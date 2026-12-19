@@ -1879,6 +1879,21 @@ export default function App() {
               <p>Authorised administrators can manage student and teacher accounts, classes, subjects, academic sessions, enrolments and result publication.</p>
             </article>
           </div>
+          <section className="public-info-grid" aria-label="School locations and contact details">
+            <article>
+              <h3>Primary School Address</h3>
+              <p>Funmi Precious Street, Victory Estate, Econet Bus Stop, Off Lafenwa Itele, Ota, Ogun State, Nigeria.</p>
+            </article>
+            <article>
+              <h3>College Address</h3>
+              <p>Deacon Babalola Street, Victory Estate, Off Lafenwa/Itele Road, Econet Bus Stop, Ayetoro Itele, Ota, Ogun State, Nigeria.</p>
+            </article>
+            <article>
+              <h3>Contact Birmenk Schools</h3>
+              <p>Telephone: <a href="tel:+2349154615928">09154615928</a> · <a href="tel:+2348166017761">08166017761</a></p>
+              <p>Email: <a href="mailto:birmenkschools@gmail.com">birmenkschools@gmail.com</a></p>
+            </article>
+          </section>
           <p className="public-info-signin">Use the secure sign-in panel above to continue to the Birmenk Schools portal.</p>
         </div>
       </section>
