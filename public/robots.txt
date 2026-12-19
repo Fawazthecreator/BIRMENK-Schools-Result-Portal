@@ -1,4 +1,4 @@
 User-agent: *
 Allow: /
 
-Sitemap: https://birmenk-schools-result-portal.vercel.app/sitemap.xml
+Sitemap: https://www.birmenkschools.com.ng/sitemap.xml
