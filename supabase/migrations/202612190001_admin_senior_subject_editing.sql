@@ -115,7 +115,7 @@ begin
     raise exception 'Every selected subject must belong to the Senior Secondary subject list.';
   end if;
 
-  if target_department not in ('science', 'arts', 'commercial') then
+  if target_department is null or target_department not in ('science', 'arts', 'commercial') then
     raise exception 'Save a valid department before editing this student''s subjects.';
   end if;
 
