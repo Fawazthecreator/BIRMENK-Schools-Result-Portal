@@ -956,20 +956,17 @@ export default function App() {
   const makeScoreImportTemplate = (rows, subjects, classLabel) => {
     const headers = ['Student Name', 'Admission Number'];
     subjects.forEach(subject => headers.push(`${subject.name} - CA`, `${subject.name} - Exam`));
-    const data = [headers, ...rows.map(row => {
-      const offered = new Set(row.subjects ? row.subjects.map(item => item.subjectId) : (row.offeredSubjectIds || []));
-      const values = [row.studentName ?? row.student_name ?? '', row.admissionNumber ?? row.admission_number ?? ''];
-      subjects.forEach(subject => {
-        const score = row.subjects?.find(item => item.subjectId === subject.id);
-        const existing = row.scores?.[subject.id];
-        values.push(offered.has(subject.id) ? (score?.ca ?? existing?.ca_score ?? '') : '',
-          offered.has(subject.id) ? (score?.exam ?? existing?.exam_score ?? '') : '');
-      });
-      return values;
-    })];
+    // Keep the class roster fixed in the template; staff only enter subject scores.
+    // All score cells start blank so the workbook is a clean entry sheet, not an old-score export.
+    const data = [headers, ...rows.map(row => [
+      row.studentName ?? row.student_name ?? '',
+      row.admissionNumber ?? row.admission_number ?? '',
+      ...subjects.flatMap(() => ['', ''])
+    ])];
     const workbook = XLSX.utils.book_new();
     const sheet = XLSX.utils.aoa_to_sheet(data);
     sheet['!cols'] = [{ wch: 32 }, { wch: 22 }, ...subjects.flatMap(() => [{ wch: 16 }, { wch: 16 }])];
+    sheet['!freeze'] = { xSplit: 2, ySplit: 1, topLeftCell: 'C2', activePane: 'bottomRight', state: 'frozen' };
     XLSX.utils.book_append_sheet(workbook, sheet, 'Class Scores');
     XLSX.writeFile(workbook, `Birmenk_${String(classLabel || 'Class').replace(/[^a-z0-9]+/gi, '_')}_All_Subject_Scores.xlsx`);
   };
