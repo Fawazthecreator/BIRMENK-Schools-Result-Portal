@@ -1860,6 +1860,28 @@ export default function App() {
           </>}
         </section>
       </section>
+      <section className="public-school-info" aria-labelledby="public-school-info-title">
+        <div className="public-school-info-inner">
+          <span className="public-info-kicker">BIRMENK SCHOOLS</span>
+          <h2 id="public-school-info-title">Birmenk Schools Results Portal</h2>
+          <p className="public-info-lead">The official online results portal for the Birmenk Schools community. Students and teachers can securely access the academic tools provided for their school roles.</p>
+          <div className="public-info-grid">
+            <article>
+              <h3>For students</h3>
+              <p>Sign in to view published continuous assessment scores, access examination results with your result access code, review your subjects and read school announcements.</p>
+            </article>
+            <article>
+              <h3>For teachers</h3>
+              <p>Authorised teachers can manage assigned class records, enter assessment scores and complete student report-card information.</p>
+            </article>
+            <article>
+              <h3>For school administrators</h3>
+              <p>Authorised administrators can manage student and teacher accounts, classes, subjects, academic sessions, enrolments and result publication.</p>
+            </article>
+          </div>
+          <p className="public-info-signin">Use the secure sign-in panel above to continue to the Birmenk Schools portal.</p>
+        </div>
+      </section>
       <footer className="page-footer"><span>© {new Date().getFullYear()} BIRMENK Schools</span><span>Learning • Growth • Excellence</span></footer>
     </main>
   );
