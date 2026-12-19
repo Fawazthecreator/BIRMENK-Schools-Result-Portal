@@ -252,7 +252,7 @@ export default function App() {
     }
     setLoading(true);
     const { error } = await supabase.auth.resetPasswordForEmail(recoveryEmail, {
-      redirectTo: 'https://birmenk-schools-result-portal.vercel.app',
+      redirectTo: 'https://www.birmenkschools.com.ng',
     });
     setLoading(false);
     if (error) {
