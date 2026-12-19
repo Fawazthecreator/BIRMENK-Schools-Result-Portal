@@ -1008,9 +1008,11 @@ export default function App() {
         positionByEnrollment.set(item.enrollmentId, currentPosition);
         previousAverage = item.average;
       });
-      setAdminReportRows(loadedRows.map(row => ({
-        ...row, classPosition: positionByEnrollment.get(row.enrollmentId) || null
-      })).sort((a,b) => a.studentName.localeCompare(b.studentName)));
+      setAdminReportRows(loadedRows.map(row => {
+        const complete = row.subjects.length > 0 && row.subjects.every(subject => subject.ca !== '' && subject.ca != null && subject.exam !== '' && subject.exam != null);
+        const overallPercentage = complete ? row.subjects.reduce((sum, subject) => sum + Number(subject.ca) + Number(subject.exam), 0) / row.subjects.length : null;
+        return { ...row, overallPercentage, classPosition: positionByEnrollment.get(row.enrollmentId) || null };
+      }).sort((a,b) => a.studentName.localeCompare(b.studentName)));
     } catch (error) { setAdminResultsNotice(error?.message || 'Could not load this class result list.'); }
     finally { setAdminResultsBusy(false); }
   }
