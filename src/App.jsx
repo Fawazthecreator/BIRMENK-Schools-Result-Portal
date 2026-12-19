@@ -951,18 +951,30 @@ export default function App() {
   }
 
 
+
   const normalizeImportText = value => String(value ?? '').trim().toLowerCase().replace(/\\s+/g, ' ');
-  const makeScoreImportTemplate = (rows, classLabel, subjectLabel) => {
-    const data = [['Student Name', 'Admission Number', 'CA Score', 'Exam Score'],
-      ...rows.map(row => [row.studentName ?? row.student_name ?? '', row.admissionNumber ?? row.admission_number ?? '', '', ''])];
+  const makeScoreImportTemplate = (rows, subjects, classLabel) => {
+    const headers = ['Student Name', 'Admission Number'];
+    subjects.forEach(subject => headers.push(`${subject.name} - CA`, `${subject.name} - Exam`));
+    const data = [headers, ...rows.map(row => {
+      const offered = new Set(row.subjects ? row.subjects.map(item => item.subjectId) : (row.offeredSubjectIds || []));
+      const values = [row.studentName ?? row.student_name ?? '', row.admissionNumber ?? row.admission_number ?? ''];
+      subjects.forEach(subject => {
+        const score = row.subjects?.find(item => item.subjectId === subject.id);
+        const existing = row.scores?.[subject.id];
+        values.push(offered.has(subject.id) ? (score?.ca ?? existing?.ca_score ?? '') : '',
+          offered.has(subject.id) ? (score?.exam ?? existing?.exam_score ?? '') : '');
+      });
+      return values;
+    })];
     const workbook = XLSX.utils.book_new();
     const sheet = XLSX.utils.aoa_to_sheet(data);
-    sheet['!cols'] = [{ wch: 32 }, { wch: 22 }, { wch: 14 }, { wch: 14 }];
-    XLSX.utils.book_append_sheet(workbook, sheet, 'Scores');
-    XLSX.writeFile(workbook, `Birmenk_${String(classLabel || 'Class').replace(/[^a-z0-9]+/gi, '_')}_${String(subjectLabel || 'Subject').replace(/[^a-z0-9]+/gi, '_')}_Scores.xlsx`);
+    sheet['!cols'] = [{ wch: 32 }, { wch: 22 }, ...subjects.flatMap(() => [{ wch: 16 }, { wch: 16 }])];
+    XLSX.utils.book_append_sheet(workbook, sheet, 'Class Scores');
+    XLSX.writeFile(workbook, `Birmenk_${String(classLabel || 'Class').replace(/[^a-z0-9]+/gi, '_')}_All_Subject_Scores.xlsx`);
   };
 
-  async function readScoreImportFile(file, targetRows) {
+  async function readScoreImportFile(file, targetRows, subjects) {
     setScoreImportNotice(''); setScoreImportErrors([]); setScoreImportRows([]);
     if (!file) return;
     try {
@@ -973,58 +985,78 @@ export default function App() {
       const findKey = candidates => keys.find(key => candidates.includes(normalizeImportText(key)));
       const nameKey = findKey(['student name', 'name', 'full name']);
       const admissionKey = findKey(['admission number', 'admission no', 'admission no.', 'admission_number', 'admission']);
-      const caKey = findKey(['ca score', 'ca', 'test score', 'continuous assessment']);
-      const examKey = findKey(['exam score', 'exam', 'examination score']);
-      if (!nameKey || !admissionKey || !caKey || !examKey) throw new Error('Required columns: Student Name, Admission Number, CA Score and Exam Score. Download the portal template and keep its headings.');
+      if (!nameKey || !admissionKey) throw new Error('The sheet must contain Student Name and Admission Number columns.');
+      const subjectColumns = subjects.map(subject => ({
+        id: subject.id,
+        name: subject.name,
+        caKey: keys.find(key => normalizeImportText(key) === normalizeImportText(`${subject.name} - CA`)),
+        examKey: keys.find(key => normalizeImportText(key) === normalizeImportText(`${subject.name} - Exam`))
+      }));
+      const missing = subjectColumns.filter(subject => !subject.caKey || !subject.examKey);
+      if (missing.length) throw new Error(`Missing CA/Exam columns for: ${missing.map(item => item.name).join(', ')}. Download a fresh class template.`);
       const byAdmission = new Map(targetRows.map(row => [normalizeImportText(row.admissionNumber ?? row.admission_number), row]));
       const parsed = []; const errors = []; const seen = new Set();
       raw.forEach((item, index) => {
         const rowNumber = index + 2;
         const name = String(item[nameKey] ?? '').trim();
         const admission = String(item[admissionKey] ?? '').trim();
-        const caText = String(item[caKey] ?? '').trim();
-        const examText = String(item[examKey] ?? '').trim();
-        if (!name && !admission && !caText && !examText) return;
+        if (!name && !admission) return;
         if (!name || !admission) { errors.push(`Row ${rowNumber}: student name and admission number are required.`); return; }
         const matched = byAdmission.get(normalizeImportText(admission));
-        if (!matched) { errors.push(`Row ${rowNumber}: admission number “${admission}” was not found for this class and subject.`); return; }
+        if (!matched) { errors.push(`Row ${rowNumber}: admission number “${admission}” was not found in this class.`); return; }
         const expectedName = matched.studentName ?? matched.student_name ?? '';
         if (normalizeImportText(expectedName) !== normalizeImportText(name)) { errors.push(`Row ${rowNumber}: name does not match admission number ${admission} (expected ${expectedName}).`); return; }
-        const ca = caText === '' ? null : Number(caText);
-        const exam = examText === '' ? null : Number(examText);
-        if (ca !== null && (!Number.isFinite(ca) || ca < 0 || ca > 40)) { errors.push(`Row ${rowNumber}: CA must be between 0 and 40.`); return; }
-        if (exam !== null && (!Number.isFinite(exam) || exam < 0 || exam > 60)) { errors.push(`Row ${rowNumber}: exam must be between 0 and 60.`); return; }
-        if (ca === null && exam === null) { errors.push(`Row ${rowNumber}: enter at least one score.`); return; }
         const enrollmentId = matched.enrollmentId ?? matched.enrollment_id;
         if (seen.has(enrollmentId)) { errors.push(`Row ${rowNumber}: duplicate entry for ${admission}.`); return; }
         seen.add(enrollmentId);
-        parsed.push({ enrollmentId, studentName: name, admissionNumber: admission, ca, exam });
+        const offered = new Set(matched.subjects ? matched.subjects.map(subject => subject.subjectId) : (matched.offeredSubjectIds || []));
+        const scores = [];
+        subjectColumns.forEach(subject => {
+          if (!offered.has(subject.id)) return;
+          const caText = String(item[subject.caKey] ?? '').trim();
+          const examText = String(item[subject.examKey] ?? '').trim();
+          if (caText === '' && examText === '') return;
+          const ca = caText === '' ? null : Number(caText);
+          const exam = examText === '' ? null : Number(examText);
+          if (ca !== null && (!Number.isFinite(ca) || ca < 0 || ca > 40)) { errors.push(`Row ${rowNumber}: ${subject.name} CA must be between 0 and 40.`); return; }
+          if (exam !== null && (!Number.isFinite(exam) || exam < 0 || exam > 60)) { errors.push(`Row ${rowNumber}: ${subject.name} exam must be between 0 and 60.`); return; }
+          scores.push({ subjectId: subject.id, ca, exam });
+        });
+        if (!scores.length) errors.push(`Row ${rowNumber}: enter at least one score for an offered subject.`);
+        else parsed.push({ enrollmentId, studentName: name, admissionNumber: admission, scores });
       });
       setScoreImportRows(parsed); setScoreImportErrors(errors); setScoreImportFileName(file.name);
-      setScoreImportNotice(errors.length ? 'Correct the flagged rows before importing.' : `${parsed.length} student rows matched. Review and confirm the import.`);
+      const count = parsed.reduce((sum, row) => sum + row.scores.length, 0);
+      setScoreImportNotice(errors.length ? 'Correct the flagged rows before importing.' : `${parsed.length} students matched; ${count} subject score entries ready for review.`);
     } catch (error) { setScoreImportNotice(error?.message || 'Could not read this Excel file.'); }
   }
 
   async function confirmScoreImport(targetRole) {
     const termId = targetRole === 'admin' ? resultTermId : teacherTermId;
-    if (!scoreImportSubjectId || !termId || !scoreImportRows.length || scoreImportErrors.length) return;
+    if (!termId || !scoreImportRows.length || scoreImportErrors.length) return;
     if (targetRole === 'teacher' && !teacherTermOptions.find(term => term.id === termId)?.is_current) { setScoreImportNotice('Previous terms are locked for teacher editing.'); return; }
     const targetRows = targetRole === 'admin' ? adminReportRows : teacherClassScoreRows;
     const rowById = new Map(targetRows.map(row => [row.enrollmentId ?? row.enrollment_id, row]));
-    const subject = targetRole === 'admin'
-      ? adminReportRows.flatMap(row => row.subjects).find(item => item.subjectId === scoreImportSubjectId)
-      : teacherClassSubjectColumns.find(item => item.id === scoreImportSubjectId);
-    if (!subject) { setScoreImportNotice('Select a subject offered by this class.'); return; }
+    const subjectIds = [...new Set(scoreImportRows.flatMap(row => row.scores.map(score => score.subjectId)))];
     if (targetRole === 'admin' && scoreImportRows.some(item => rowById.get(item.enrollmentId)?.reportStatus === 'published')) {
       setScoreImportNotice('This class has published reports. Reopen results before importing corrections.'); return;
     }
-    if (!window.confirm(`Import ${scoreImportRows.length} score rows for ${subject.subjectName ?? subject.name}? Existing scores may be replaced. Results will remain unpublished.`)) return;
+    const studentIds = scoreImportRows.map(row => row.enrollmentId);
+    if (!window.confirm(`Import scores for ${scoreImportRows.length} students across ${subjectIds.length} subjects? Blank cells will leave existing scores unchanged. Existing entered scores may be replaced. Results will remain unpublished.`)) return;
     setScoreImportBusy(true); setScoreImportNotice('');
     try {
-      const records = scoreImportRows.map(item => ({ enrollment_id:item.enrollmentId, subject_id:scoreImportSubjectId, term_id:termId, ca_score:item.ca, exam_score:item.exam, entered_by:profile.id, status:'draft' }));
+      const { data: existing, error: readError } = await supabase.from('results').select('enrollment_id,subject_id,ca_score,exam_score').eq('term_id', termId).in('enrollment_id', studentIds).in('subject_id', subjectIds);
+      if (readError) throw readError;
+      const existingMap = new Map((existing || []).map(row => [row.enrollment_id + ':' + row.subject_id, row]));
+      const records = scoreImportRows.flatMap(item => item.scores.map(score => {
+        const old = existingMap.get(item.enrollmentId + ':' + score.subjectId);
+        return { enrollment_id:item.enrollmentId, subject_id:score.subjectId, term_id:termId,
+          ca_score:score.ca ?? old?.ca_score ?? null, exam_score:score.exam ?? old?.exam_score ?? null,
+          entered_by:profile.id, status:'draft' };
+      }));
       const { error } = await supabase.from('results').upsert(records, { onConflict:'enrollment_id,subject_id,term_id' });
       if (error) throw error;
-      setScoreImportNotice(`Successfully imported scores for ${records.length} students. Results have not been published.`);
+      setScoreImportNotice(`Successfully imported ${records.length} subject score entries for ${scoreImportRows.length} students. Results have not been published.`);
       setScoreImportRows([]); setScoreImportErrors([]); setScoreImportFileName('');
       if (targetRole === 'admin') await loadAdminResults();
       else setTeacherRoster(rows => [...rows]);
@@ -1877,13 +1909,17 @@ export default function App() {
                   <div className="class-score-sheet">
                     <div className="score-sheet-heading"><div><h3>Class score sheet</h3><p>Each row represents one student. Scroll sideways to view all subjects and their CA, exam and total scores. Select a student to edit or publish their report card.</p></div><span>{adminReportRows.length} students</span></div><button className="refresh-button" type="button" onClick={()=>printScoreListPdf({title:"BIRMENK Schools — Class Score List",className:resultClasses.find(x=>x.id===resultClassId)?.name||"Class",sessionName:resultSessions.find(x=>x.id===resultSessionId)?.name||"",termName:resultTerms.find(x=>x.id===resultTermId)?.name||"",rows:adminReportRows,subjects:[...new Map(adminReportRows.flatMap(row=>row.subjects).map(subject=>[subject.subjectId,{id:subject.subjectId,name:subject.subjectName}])).values()]})}>Download score list (PDF)</button>
                     <div className="admin-panel score-import-panel">
-                      <h3>Upload Excel score sheet</h3>
-                      <p className="panel-subtext">Download the class template, fill in CA and exam scores, then upload the completed .xlsx or .xls file.</p>
+                      <h3>Upload one Excel score sheet</h3>
+                      <p className="panel-subtext">One row per student, with CA and Exam columns for every subject offered by this class.</p>
                       <div className="stacked-admin-form">
-                        <label>Subject<select value={scoreImportSubjectId} onChange={event=>{setScoreImportSubjectId(event.target.value);setScoreImportRows([]);setScoreImportErrors([]);setScoreImportNotice('');}}><option value="">Select subject</option>{[...new Map(adminReportRows.flatMap(row=>row.subjects).map(subject=>[subject.subjectId,{id:subject.subjectId,name:subject.subjectName}])).values()].map(subject=><option key={subject.id} value={subject.id}>{subject.name}</option>)}</select></label>
-                        <button className="refresh-button" type="button" disabled={!scoreImportSubjectId||!adminReportRows.length} onClick={()=>makeScoreImportTemplate(adminReportRows.filter(row=>row.subjects.some(subject=>subject.subjectId===scoreImportSubjectId)),resultClasses.find(x=>x.id===resultClassId)?.name,adminReportRows.flatMap(row=>row.subjects).find(x=>x.subjectId===scoreImportSubjectId)?.subjectName)}>Download Excel template</button>
-                        <label>Completed Excel file<input type="file" accept=".xlsx,.xls" onChange={event=>readScoreImportFile(event.target.files?.[0],adminReportRows.filter(row=>row.subjects.some(subject=>subject.subjectId===scoreImportSubjectId)))}/></label>
+                        <button className="refresh-button" type="button" disabled={!adminReportRows.length} onClick={()=>makeScoreImportTemplate(adminReportRows,[...new Map(adminReportRows.flatMap(row=>row.subjects).map(subject=>[subject.subjectId,{id:subject.subjectId,name:subject.subjectName}])).values()],resultClasses.find(x=>x.id===resultClassId)?.name)}>Download class Excel template</button>
+                        <label>Completed class Excel file<input type="file" accept=".xlsx,.xls" onChange={event=>readScoreImportFile(event.target.files?.[0],adminReportRows,[...new Map(adminReportRows.flatMap(row=>row.subjects).map(subject=>[subject.subjectId,{id:subject.subjectId,name:subject.subjectName}])).values()])}/></label>
                       </div>
+                      {scoreImportFileName&&<p className="panel-subtext">File: {scoreImportFileName} · {scoreImportRows.length} matched students · {scoreImportErrors.length} errors</p>}
+                      {scoreImportErrors.length>0&&<ul className="import-error-list">{scoreImportErrors.map((error,index)=><li key={index}>{error}</li>)}</ul>}
+                      {scoreImportNotice&&<p className="notice" role="status">{scoreImportNotice}</p>}
+                      <button className="submit-button" type="button" disabled={scoreImportBusy||!scoreImportRows.length||scoreImportErrors.length>0} onClick={()=>confirmScoreImport('admin')}>{scoreImportBusy?'Importing scores…':'Confirm and import all scores'}</button>
+                    </div>
                       {scoreImportFileName&&<p className="panel-subtext">File: {scoreImportFileName} · {scoreImportRows.length} matched rows · {scoreImportErrors.length} errors</p>}
                       {scoreImportErrors.length>0&&<ul className="import-error-list">{scoreImportErrors.map((error,index)=><li key={index}>{error}</li>)}</ul>}
                       {scoreImportRows.length>0&&scoreImportErrors.length===0&&<p className="panel-subtext">Ready to import {scoreImportRows.length} matched student records. Existing scores may be replaced after confirmation.</p>}
@@ -2061,13 +2097,17 @@ export default function App() {
                   <div className="collapsible-content">
                     <p className="panel-subtext">Swipe horizontally inside the table to view all subjects. Subject cells show CA, Exam and Total. Overall percentage and class position are calculated when all applicable subject scores are complete.</p><button className="refresh-button" type="button" onClick={()=>printScoreListPdf({title:"BIRMENK Schools — Class Score List",className:teacherClassScoreRows[0]?.class_name||"Assigned class",sessionName:teacherTermOptions.find(t=>t.id===teacherTermId)?.session_name||"",termName:teacherTermOptions.find(t=>t.id===teacherTermId)?.name||"",rows:teacherClassScoreRows,subjects:teacherClassSubjectColumns})}>Download score list (PDF)</button>
                     <div className="admin-panel score-import-panel">
-                      <h3>Upload Excel score sheet</h3>
-                      <p className="panel-subtext">Download the class template, fill in CA and exam scores, then upload the completed .xlsx or .xls file.</p>
+                      <h3>Upload one Excel score sheet</h3>
+                      <p className="panel-subtext">One row per student, with CA and Exam columns for every subject available in this class score sheet.</p>
                       <div className="stacked-admin-form">
-                        <label>Subject<select value={scoreImportSubjectId} onChange={event=>{setScoreImportSubjectId(event.target.value);setScoreImportRows([]);setScoreImportErrors([]);setScoreImportNotice('');}}><option value="">Select subject</option>{teacherClassSubjectColumns.map(subject=><option key={subject.id} value={subject.id}>{subject.name}</option>)}</select></label>
-                        <button className="refresh-button" type="button" disabled={!scoreImportSubjectId||!teacherClassScoreRows.length} onClick={()=>makeScoreImportTemplate(teacherClassScoreRows.filter(row=>row.offeredSubjectIds.includes(scoreImportSubjectId)),teacherClassScoreRows[0]?.class_name,teacherClassSubjectColumns.find(x=>x.id===scoreImportSubjectId)?.name)}>Download Excel template</button>
-                        <label>Completed Excel file<input type="file" accept=".xlsx,.xls" onChange={event=>readScoreImportFile(event.target.files?.[0],teacherClassScoreRows.filter(row=>row.offeredSubjectIds.includes(scoreImportSubjectId)))}/></label>
+                        <button className="refresh-button" type="button" disabled={!teacherClassScoreRows.length} onClick={()=>makeScoreImportTemplate(teacherClassScoreRows,teacherClassSubjectColumns,teacherClassScoreRows[0]?.class_name)}>Download class Excel template</button>
+                        <label>Completed class Excel file<input type="file" accept=".xlsx,.xls" onChange={event=>readScoreImportFile(event.target.files?.[0],teacherClassScoreRows,teacherClassSubjectColumns)}/></label>
                       </div>
+                      {scoreImportFileName&&<p className="panel-subtext">File: {scoreImportFileName} · {scoreImportRows.length} matched students · {scoreImportErrors.length} errors</p>}
+                      {scoreImportErrors.length>0&&<ul className="import-error-list">{scoreImportErrors.map((error,index)=><li key={index}>{error}</li>)}</ul>}
+                      {scoreImportNotice&&<p className="notice" role="status">{scoreImportNotice}</p>}
+                      <button className="submit-button" type="button" disabled={scoreImportBusy||!scoreImportRows.length||scoreImportErrors.length>0} onClick={()=>confirmScoreImport('teacher')}>{scoreImportBusy?'Importing scores…':'Confirm and import all scores'}</button>
+                    </div>
                       {scoreImportFileName&&<p className="panel-subtext">File: {scoreImportFileName} · {scoreImportRows.length} matched rows · {scoreImportErrors.length} errors</p>}
                       {scoreImportErrors.length>0&&<ul className="import-error-list">{scoreImportErrors.map((error,index)=><li key={index}>{error}</li>)}</ul>}
                       {scoreImportRows.length>0&&scoreImportErrors.length===0&&<p className="panel-subtext">Ready to import {scoreImportRows.length} matched student records. Existing scores may be replaced after confirmation.</p>}
