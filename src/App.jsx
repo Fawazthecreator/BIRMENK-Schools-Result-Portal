@@ -1651,7 +1651,7 @@ export default function App() {
               </div></details>
             </div> : section === 'senior-subjects' && isAdmin ? <div className="academic-management">
               <div className="admin-panel">
-                <div className="panel-heading"><div><h2>Senior subject corrections</h2><p>Only administrators can change a student's saved department. Students cannot edit a saved choice themselves.</p></div><button className="refresh-button" type="button" onClick={loadSeniorSubjectCorrections} disabled={seniorCorrectionBusy}><RefreshCw size={16}/> Refresh</button></div>
+                <div className="panel-heading"><div><h2>Senior subject corrections</h2><p>{seniorCorrectionRows.length} active Senior students in the current academic session. Administrators can correct departments and edit each student's individual subjects.</p></div><button className="refresh-button" type="button" onClick={loadSeniorSubjectCorrections} disabled={seniorCorrectionBusy}><RefreshCw size={16}/> Refresh</button></div>
                 {seniorCorrectionBusy && !seniorCorrectionRows.length && <p className="empty-state">Loading senior student selections…</p>}
                 {seniorCorrectionRows.map(row => <details className="admin-panel result-detail-panel senior-correction-item" name="senior-student-corrections" key={row.enrollment_id}>
                   <summary className="collapsible-heading senior-correction-summary">
