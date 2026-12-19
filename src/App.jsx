@@ -950,7 +950,7 @@ export default function App() {
       const chosenClass = resultClasses.find(x => x.id === resultClassId);
       const classSubjectIds = new Set((classSubjects.data || []).map(x => x.subject_id));
        const sectionSubjects = (subjects.data || []).filter(x => classSubjectIds.has(x.id));
-      setAdminReportRows(enrollmentList.map(enrollment => {
+      const loadedRows = enrollmentList.map(enrollment => {
         const student = studentMap.get(enrollment.student_id) || {};
         const applicable = chosenClass?.school_section === 'senior'
           ? (selectedMap.get(enrollment.id) || []).map(id => subjectMap.get(id)).filter(Boolean)
@@ -968,7 +968,29 @@ export default function App() {
               exam: saved?.exam_score ?? '', status: saved?.status || 'draft' };
           })
         };
-      }).sort((a,b) => a.studentName.localeCompare(b.studentName)));
+      });
+      // Rank students by their average across all applicable subjects. Incomplete
+      // reports remain Pending and are excluded until every CA and exam is entered.
+      const rankedRows = loadedRows
+        .filter(row => row.subjects.length > 0 && row.subjects.every(subject =>
+          subject.ca !== '' && subject.ca !== null && subject.exam !== '' && subject.exam !== null
+        ))
+        .map(row => ({
+          enrollmentId: row.enrollmentId,
+          average: row.subjects.reduce((sum, subject) => sum + Number(subject.ca) + Number(subject.exam), 0) / row.subjects.length
+        }))
+        .sort((a, b) => b.average - a.average);
+      const positionByEnrollment = new Map();
+      let previousAverage = null;
+      let currentPosition = 0;
+      rankedRows.forEach((item, index) => {
+        currentPosition = previousAverage !== null && item.average === previousAverage ? currentPosition : index + 1;
+        positionByEnrollment.set(item.enrollmentId, currentPosition);
+        previousAverage = item.average;
+      });
+      setAdminReportRows(loadedRows.map(row => ({
+        ...row, classPosition: positionByEnrollment.get(row.enrollmentId) || null
+      })).sort((a,b) => a.studentName.localeCompare(b.studentName)));
     } catch (error) { setAdminResultsNotice(error?.message || 'Could not load this class result list.'); }
     finally { setAdminResultsBusy(false); }
   }
@@ -1738,7 +1760,7 @@ export default function App() {
                   <div className="class-score-sheet">
                     <div className="score-sheet-heading"><div><h3>Class score sheet</h3><p>Each row represents one student. Scroll sideways to view all subjects and their CA, exam and total scores. Select a student to edit or publish their report card.</p></div><span>{adminReportRows.length} students</span></div>
                     <div className="academic-group"><p className="panel-subtext">{adminReportRows.filter(row=>row.subjects.length>0&&row.subjects.every(x=>x.ca!==''&&x.ca!==null&&x.exam!==''&&x.exam!==null)).length} of {adminReportRows.length} student reports have all required scores entered. Results are published for the whole class together.</p><div className="panel-heading"><button className="submit-button" type="button" onClick={publishAdminClassResults} disabled={adminResultsBusy||!adminReportRows.length}>{adminResultsBusy?'Please wait…':'Publish Class Results'}</button><button className="refresh-button" type="button" onClick={reopenAdminClassResults} disabled={adminResultsBusy||!adminReportRows.some(row=>row.reportStatus==='published')}>Reopen Results for Corrections</button></div></div>
-                    <div className="results-roster-table score-sheet-scroll"><table className="score-matrix"><thead><tr><th className="student-name-column">Student</th><th>Admission no.</th>{[...new Map(adminReportRows.flatMap(row=>row.subjects).map(subject=>[subject.subjectId,{id:subject.subjectId,name:subject.subjectName}])).values()].map(subject=><th key={subject.id}>{subject.name}<small>CA / Exam / Total / Grade</small></th>)}</tr></thead><tbody>{adminReportRows.map(row=><tr key={row.enrollmentId} className={adminSelectedEnrollmentId===row.enrollmentId?'selected-result-row':''} onClick={()=>{setAdminSelectedEnrollmentId(row.enrollmentId);setAdminScoreSubjectId(row.subjects[0]?.subjectId||'');setAdminScoreForm({ca:row.subjects[0]?.ca??'',exam:row.subjects[0]?.exam??''});}}><td className="student-name-column"><button type="button" className="student-row-link" onClick={event=>{event.stopPropagation();setAdminSelectedEnrollmentId(row.enrollmentId);setAdminScoreSubjectId(row.subjects[0]?.subjectId||'');setAdminScoreForm({ca:row.subjects[0]?.ca??'',exam:row.subjects[0]?.exam??''});}}>{row.studentName}</button><small>{row.reportStatus==='published'?'Published':row.subjects.length&&row.subjects.every(x=>x.ca!==''&&x.exam!=='')?'Complete':'In progress'}</small></td><td>{row.admissionNumber||'—'}</td>{[...new Map(adminReportRows.flatMap(item=>item.subjects).map(subject=>[subject.subjectId,{id:subject.subjectId}])).values()].map(subject=>{const score=row.subjects.find(item=>item.subjectId===subject.id);if(!score)return <td key={subject.id} className="not-offered-cell">—</td>;const total=score.ca!==''&&score.ca!==null&&score.exam!==''&&score.exam!==null?Number(score.ca)+Number(score.exam):null;return <td key={subject.id}><span className="score-cell-values">{score.ca===''?'–':score.ca} / {score.exam===''?'–':score.exam} / <strong>{total===null?'–':total}</strong> / <strong>{getAutomaticGrade(total)}</strong></span></td>;})}</tr>)}</tbody></table></div>
+                    <div className="results-roster-table score-sheet-scroll"><table className="score-matrix"><thead><tr><th className="student-name-column">Student</th><th>Admission no.</th><th>Class position</th>{[...new Map(adminReportRows.flatMap(row=>row.subjects).map(subject=>[subject.subjectId,{id:subject.subjectId,name:subject.subjectName}])).values()].map(subject=><th key={subject.id}>{subject.name}<small>CA / Exam / Total / Grade</small></th>)}</tr></thead><tbody>{adminReportRows.map(row=><tr key={row.enrollmentId} className={adminSelectedEnrollmentId===row.enrollmentId?'selected-result-row':''} onClick={()=>{setAdminSelectedEnrollmentId(row.enrollmentId);setAdminScoreSubjectId(row.subjects[0]?.subjectId||'');setAdminScoreForm({ca:row.subjects[0]?.ca??'',exam:row.subjects[0]?.exam??''});}}><td className="student-name-column"><button type="button" className="student-row-link" onClick={event=>{event.stopPropagation();setAdminSelectedEnrollmentId(row.enrollmentId);setAdminScoreSubjectId(row.subjects[0]?.subjectId||'');setAdminScoreForm({ca:row.subjects[0]?.ca??'',exam:row.subjects[0]?.exam??''});}}>{row.studentName}</button><small>{row.reportStatus==='published'?'Published':row.subjects.length&&row.subjects.every(x=>x.ca!==''&&x.exam!=='')?'Complete':'In progress'}</small></td><td>{row.admissionNumber||'—'}</td><td>{row.classPosition ? `${row.classPosition}${row.classPosition===1?'st':row.classPosition===2?'nd':row.classPosition===3?'rd':'th'}` : 'Pending'}</td>{[...new Map(adminReportRows.flatMap(item=>item.subjects).map(subject=>[subject.subjectId,{id:subject.subjectId}])).values()].map(subject=>{const score=row.subjects.find(item=>item.subjectId===subject.id);if(!score)return <td key={subject.id} className="not-offered-cell">—</td>;const total=score.ca!==''&&score.ca!==null&&score.exam!==''&&score.exam!==null?Number(score.ca)+Number(score.exam):null;return <td key={subject.id}><span className="score-cell-values">{score.ca===''?'–':score.ca} / {score.exam===''?'–':score.exam} / <strong>{total===null?'–':total}</strong> / <strong>{getAutomaticGrade(total)}</strong></span></td>;})}</tr>)}</tbody></table></div>
                   </div>
                 </>}
                 {!adminResultsBusy && adminSelectedEnrollmentId && (()=>{const row=adminReportRows.find(x=>x.enrollmentId===adminSelectedEnrollmentId);if(!row)return null;const selected=row.subjects.find(x=>x.subjectId===adminScoreSubjectId)||row.subjects[0];return <article className="admin-panel result-detail-panel">
