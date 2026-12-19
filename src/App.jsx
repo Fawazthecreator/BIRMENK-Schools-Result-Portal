@@ -1897,7 +1897,7 @@ export default function App() {
               </div></details>
               <details className="collapsible-panel user-management-dropdown" name="admin-page-dropdowns"><summary className="collapsible-heading"><span><strong>Manage accounts</strong><small>View, edit, activate or deactivate school accounts ({users.length}).</small></span><span className="accordion-indicator" aria-hidden="true">+</span></summary><div className="collapsible-content">
               {editingStudentId && <form className="admin-panel stacked-admin-form" onSubmit={saveStudentDetails}><div className="panel-heading"><h3>Edit student details</h3><button className="refresh-button" type="button" onClick={()=>setEditingStudentId('')}>Cancel</button></div><label>Student full name<input value={studentEditForm.full_name} onChange={e=>setStudentEditForm(v=>({...v,full_name:e.target.value}))} required/></label><label>Email address<input type="email" value={studentEditForm.email} onChange={e=>setStudentEditForm(v=>({...v,email:e.target.value}))} required/></label><label>Admission number<input value={studentEditForm.admission_number} onChange={e=>setStudentEditForm(v=>({...v,admission_number:e.target.value}))}/></label><button className="submit-button" type="submit" disabled={userBusy}>{userBusy?'Saving…':'Save student details'}</button></form>}
-              <div className="user-list-heading"><h2>Manage accounts</h2><span>{users.length} total</span></div>
+              <div className="user-list-heading"><h2>Manage accounts</h2><span>{users.length} total</span></div><label className="teacher-student-picker">Search students<input type="search" value={adminStudentSearch} onChange={event=>setAdminStudentSearch(event.target.value)} placeholder="Enter student name or admission number"/></label>
               <div className="user-category-tabs">
                 {[
                   ['active-students','Active students'],['inactive-students','Inactive students'],
@@ -1907,6 +1907,7 @@ export default function App() {
               {usersLoading ? <p className="empty-state">Loading accounts…</p> : (() => {
                 const shownUsers = users
                   .filter(u => userCategory === 'admins' ? u.role === 'admin' : u.role === (userCategory.includes('students') ? 'student' : 'teacher') && (u.is_active !== false) === userCategory.startsWith('active'))
+                  .filter(u => !adminStudentSearch.trim() || userCategory.includes('students') && (u.full_name + ' ' + (u.admission_number || '')).toLowerCase().includes(adminStudentSearch.trim().toLowerCase()))
                   .sort((a, b) => (a.full_name || '').localeCompare(b.full_name || '', undefined, { sensitivity: 'base', numeric: true }));
                 const alphabetGroups = shownUsers.reduce((groups, user) => {
                   const firstCharacter = (user.full_name || '').trim().charAt(0).toLocaleUpperCase();
